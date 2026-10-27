@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/manager")
@@ -45,9 +46,19 @@ public class ManagerController {
 
     @GetMapping("/stats")
     public ResponseEntity<List<EngineerStatsResponse>> getEngineerStats(
-            @AuthenticationPrincipal User user
+            @AuthenticationPrincipal User user,
+            @RequestParam(required = false) UUID vendorCompanyId,
+            @RequestParam(required = false) String project
     ) {
-        return ResponseEntity.ok(managerService.getEngineersStats(user.getId()));
+        return ResponseEntity.ok(managerService.getEngineersStats(user.getId(), vendorCompanyId, project));
+    }
+
+    @GetMapping("/projects")
+    public ResponseEntity<List<String>> getTeamProjects(
+            @AuthenticationPrincipal User user,
+            @RequestParam(required = false) UUID vendorCompanyId
+    ) {
+        return ResponseEntity.ok(managerService.getTeamProjects(user.getId(), vendorCompanyId));
     }
 
     @GetMapping("/queue")

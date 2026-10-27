@@ -49,6 +49,7 @@ export class ReportService {
     status?: ReportStatus | '';
     engineerId?: string;
     vendorId?: string;
+    vendorCompanyId?: string;
     page?: number;
     size?: number;
   }): Observable<PageResponse<ReportResponse>> {
@@ -59,6 +60,7 @@ export class ReportService {
     if (filters.status)     params = params.set('status',     filters.status);
     if (filters.engineerId) params = params.set('engineerId', filters.engineerId);
     if (filters.vendorId)   params = params.set('vendorId',   filters.vendorId);
+    if (filters.vendorCompanyId) params = params.set('vendorCompanyId', filters.vendorCompanyId);
     params = params.set('page', filters.page ?? 0).set('size', filters.size ?? 20);
     return this.http.get<PageResponse<ReportResponse>>(`${this.BASE}/search`, { params });
   }

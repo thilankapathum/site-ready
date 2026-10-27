@@ -119,12 +119,12 @@ public class DocumentController {
             @RequestParam(required = false) ReportStatus status,
             @RequestParam(required = false) UUID engineerId,
             @RequestParam(required = false) UUID vendorId,
+            @RequestParam(required = false) UUID vendorCompanyId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal User currentUser
     ) {
         // Vendors can only see their own company's reports — enforce this server-side
-        UUID vendorCompanyId = null;
         if (currentUser.getRole().isVendorSide()) {
             vendorCompanyId = currentUser.getCompany().getId();
         }
@@ -149,7 +149,7 @@ public class DocumentController {
     ) throws Exception {
 
         UUID derivedVendorCompanyId = currentUser.getRole().isVendorSide()
-                ? currentUser.getCompany().getId() : null;
+                ? currentUser.getCompany().getId() : vendorCompanyId;
 
         List<Report> reports = documentService.searchAll(siteId, project, rat, status, engineerId, vendorId, derivedVendorCompanyId);
         byte[] data = exportService.exportExcel(reports);
@@ -171,7 +171,7 @@ public class DocumentController {
             @AuthenticationPrincipal User currentUser
     ) {
         UUID derivedVendorCompanyId = currentUser.getRole().isVendorSide()
-                ? currentUser.getCompany().getId() : null;
+                ? currentUser.getCompany().getId() : vendorCompanyId;
         List<Report> reports = documentService.searchAll(siteId, project, rat, status, engineerId, vendorId, derivedVendorCompanyId);
         byte[] data = exportService.exportCsv(reports);
         return ResponseEntity.ok()

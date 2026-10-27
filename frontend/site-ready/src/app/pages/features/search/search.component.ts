@@ -1,6 +1,7 @@
 import {Component, computed, OnInit, signal} from '@angular/core';
 import {
   AuthResponse,
+  CompanyResponse,
   ReportResponse,
   ReportStatus,
   STATUS_BADGE_CLASS,
@@ -11,6 +12,7 @@ import {ReportService} from '../../../services/report.service';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute, Router} from '@angular/router';
 import {AuthService} from '../../../services/auth/auth.service';
+import {CompanyService} from '../../../services/company.service';
 
 @Component({
   selector: 'app-search',
@@ -28,7 +30,10 @@ export class SearchComponent implements OnInit {
   totalPages = signal(0);
   pageSize = 10;
   engineers = signal<AuthResponse[]>([]);
+  vendors = signal<CompanyResponse[]>([]);
   user = this.auth.currentUser;
+  // Operator side (engineer/manager/admin) can filter by vendor company; vendors are locked to their own server-side
+  isOperator = computed(() => !this.auth.hasRole('VENDOR', 'VENDOR_MANAGER'));
 
   exportingExcel: boolean = false;
   exportingCsv: boolean = false;
@@ -56,16 +61,19 @@ export class SearchComponent implements OnInit {
     return `${start}–${end}`;
   });
 
-  filters: { siteId: string; project: string; rat: string; status: string; engineerId: string } = {
-    siteId: '', project: '', status: '', rat: '', engineerId: ''
+  filters: { siteId: string; project: string; rat: string; status: string; engineerId: string; vendorCompanyId: string } = {
+    siteId: '', project: '', status: '', rat: '', engineerId: '', vendorCompanyId: ''
   };
 
   constructor(private reportService: ReportService, private router: Router, private route: ActivatedRoute,
-              private auth: AuthService) {
+              private auth: AuthService, private companyService: CompanyService) {
   }
 
   ngOnInit(): void {
     this.reportService.getActiveEngineers().subscribe(e => this.engineers.set(e));
+    if (this.isOperator()) {
+      this.companyService.listVendors().subscribe(v => this.vendors.set(v));
+    }
     // URL query params are the source of truth, so filters survive navigating away and back
     this.route.queryParamMap.subscribe(q => {
       this.filters = {
@@ -74,6 +82,7 @@ export class SearchComponent implements OnInit {
         rat: q.get('rat') ?? '',
         status: q.get('status') ?? '',
         engineerId: q.get('engineerId') ?? '',
+        vendorCompanyId: q.get('vendorCompanyId') ?? '',
       };
       this.page.set(Number(q.get('page')) || 0);
       this.pageSize = Number(q.get('size')) || 10;
@@ -110,6 +119,7 @@ export class SearchComponent implements OnInit {
       rat: this.filters.rat || undefined,
       status: (this.filters.status || undefined) as ReportStatus | undefined,
       engineerId: this.filters.engineerId || undefined,
+      vendorCompanyId: this.filters.vendorCompanyId || undefined,
       page: this.page(),
       size: this.pageSize
     }).subscribe({
@@ -124,7 +134,7 @@ export class SearchComponent implements OnInit {
   }
 
   reset(): void {
-    this.filters = {siteId: '', project: '', rat: '', status: '', engineerId: ''};
+    this.filters = {siteId: '', project: '', rat: '', status: '', engineerId: '', vendorCompanyId: ''};
     this.search();
   }
 
@@ -185,6 +195,7 @@ export class SearchComponent implements OnInit {
       ...(this.filters.rat && {rat: this.filters.rat}),
       ...(this.filters.status && {status: this.filters.status}),
       ...(this.filters.engineerId && {engineerId: this.filters.engineerId}),
+      ...(this.filters.vendorCompanyId && {vendorCompanyId: this.filters.vendorCompanyId}),
     };
   }
 

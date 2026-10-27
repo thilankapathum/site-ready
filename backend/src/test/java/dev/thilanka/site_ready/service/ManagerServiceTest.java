@@ -87,6 +87,39 @@ class ManagerServiceTest {
         assertEquals(e2.getId(), rows.get(1).oldestPendingReportId());
     }
 
+    @Test
+    void engineerStatsAndProjectsHonourVendorAndProjectFilter() {
+        Company zte = Company.builder().id(UUID.randomUUID()).name("ZTE").type(CompanyType.VENDOR).build();
+        Company hw = Company.builder().id(UUID.randomUUID()).name("Huawei").type(CompanyType.VENDOR).build();
+        User eng = User.builder().id(UUID.randomUUID()).fullName("Peshan").company(zte).role(UserRole.ENGINEER).build();
+        OffsetDateTime now = OffsetDateTime.now();
+
+        Report zteA = report(ReportStatus.PENDING_REVIEW, now);
+        zteA.setVendorCompany(zte); zteA.setProject("bbe-2021");
+        Report zteB = report(ReportStatus.APPROVED, now);
+        zteB.setVendorCompany(zte); zteB.setProject("LTE-X");
+        Report hwA = report(ReportStatus.REJECTED, now);
+        hwA.setVendorCompany(hw); hwA.setProject("BBE-2021");
+        when(reportRepository.findByAssignedEngineerIdAndDeletedFalse(eng.getId())).thenReturn(List.of(zteA, zteB, hwA));
+
+        assertEquals(3, managerService.buildEngineerStats(eng, null, null).totalReports());
+        assertEquals(2, managerService.buildEngineerStats(eng, zte.getId(), null).totalReports());
+        var s = managerService.buildEngineerStats(eng, null, "BBE-2021"); // case-insensitive
+        assertEquals(2, s.totalReports());
+        assertEquals(1, s.rejected());
+        assertEquals(1, managerService.buildEngineerStats(eng, hw.getId(), "bbe-2021").totalReports());
+
+        ManagerEngineerAssignmentRepository assignments = mock(ManagerEngineerAssignmentRepository.class);
+        ManagerService svc = new ManagerService(assignments, mock(UserRepository.class), reportRepository, versionRepository);
+        UUID managerId = UUID.randomUUID();
+        var link = new dev.thilanka.site_ready.entity.ManagerEngineerAssignment();
+        link.setEngineerId(eng.getId());
+        when(assignments.findByManagerId(managerId)).thenReturn(List.of(link));
+
+        assertEquals(List.of("bbe-2021", "LTE-X"), svc.getTeamProjects(managerId, null));
+        assertEquals(List.of("bbe-2021", "LTE-X"), svc.getTeamProjects(managerId, zte.getId()));
+    }
+
     private Report report(ReportStatus status, OffsetDateTime updatedAt) {
         return Report.builder().id(UUID.randomUUID()).namingKey("SITE_P_4G-" + status)
                 .currentStatus(status).updatedAt(updatedAt).build();

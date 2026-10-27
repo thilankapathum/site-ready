@@ -31,8 +31,43 @@
   <!-- Engineer performance table -->
   <div class="card bg-white border border-base-300  overflow-hidden">
     <div class="card-body p-0">
-      <div class="px-5 py-4 border-b border-base-200 flex items-center justify-between">
+      <div class="px-5 py-4 border-b border-base-200 flex flex-wrap items-center justify-between gap-2">
         <h2 class="font-bold">REVIEW PROGRESS</h2>
+        <div class="flex flex-wrap items-center gap-2">
+        <select class="select select-bordered select-xs w-40" aria-label="Filter by vendor"
+                [(ngModel)]="vendorFilter" (ngModelChange)="onVendorChange()">
+          <option value="">All vendors</option>
+          @for (v of vendors(); track v.id) {
+            <option [value]="v.id">{{ v.name }}</option>
+          }
+        </select>
+
+        <!-- Searchable project picker (DaisyUI focus dropdown) -->
+        <div class="dropdown dropdown-end">
+          <div tabindex="0" role="button" aria-label="Filter by project"
+               class="select select-bordered select-xs w-40 items-center">
+            <span class="truncate" [class.opacity-60]="!projectFilter()">
+              {{ projectFilter() || 'All projects' }}
+            </span>
+          </div>
+          <div tabindex="0" class="dropdown-content z-20 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow">
+            <input type="search" class="input input-bordered input-xs w-full mb-1" placeholder="Search projects…"
+                   [ngModel]="projectQuery()" (ngModelChange)="projectQuery.set($event)"/>
+            <ul class="menu menu-xs p-0 max-h-60 overflow-y-auto flex-nowrap w-full">
+              @if (!projectQuery()) {
+                <li><a [class.active]="!projectFilter()" (click)="selectProject('')">All projects</a></li>
+              }
+              @for (p of filteredProjects(); track p) {
+                <li><a [class.active]="p === projectFilter()" (click)="selectProject(p)">{{ p }}</a></li>
+              } @empty {
+                @if (projectQuery()) {
+                  <li class="disabled"><span>No matching projects</span></li>
+                }
+              }
+            </ul>
+          </div>
+        </div>
+
         <a routerLink="/review" class="btn border  btn-xs text-sm text-neutral">
           View All Reports
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -40,6 +75,7 @@
           </svg>
 
         </a>
+        </div>
       </div>
 
       @if (loading()) {
