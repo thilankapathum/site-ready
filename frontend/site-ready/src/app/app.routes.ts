@@ -91,6 +91,13 @@ export const routes: Routes =  [
         data: { roles: ['ROLE_VENDOR_MANAGER'] },
       },
       {
+        path: 'file-exchange',
+        loadComponent: () =>
+          import('./pages/features/file-exchange/file-exchange.component').then(m => m.FileExchangeComponent),
+        canActivate: [roleGuard],
+        data: { roles: ['ROLE_VENDOR', 'ROLE_VENDOR_MANAGER', 'ROLE_ENGINEER', 'ROLE_MANAGER', 'ROLE_ADMIN'] },
+      },
+      {
         path: 'profile',
         loadComponent: () =>
           import('./pages/shell/user-actions/profile/profile.component').then(m => m.ProfileComponent),

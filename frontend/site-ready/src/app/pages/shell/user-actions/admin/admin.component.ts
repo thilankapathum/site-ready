@@ -1,5 +1,5 @@
 import {Component, computed, OnInit, signal} from '@angular/core';
-import {AuthResponse, CompanyRequest, CompanyResponse, CompanyType, UserRole} from '../../../../models/api.models';
+import {AuthResponse, CompanyRequest, CompanyResponse, CompanyType, FileExchangeSettings, UserRole} from '../../../../models/api.models';
 import {AdminService} from '../../../../services/admin.service';
 import {FormsModule} from '@angular/forms';
 import {CompanyService} from '../../../../services/company.service';
@@ -14,7 +14,12 @@ import {ManagerService} from '../../../../services/manager.service';
   styleUrl: './admin.component.css'
 })
 export class AdminComponent implements OnInit {
-  activeTab = signal<'users' | 'companies' | 'assignments'>('users');
+  activeTab = signal<'users' | 'companies' | 'assignments' | 'fileExchange'>('users');
+
+  // ── File Exchange limits ──
+  fxSettings: FileExchangeSettings = {maxFiles: 100, retentionDays: 90};
+  fxSaving = signal(false);
+  fxMessage = signal('');
 
   // Users
   users = signal<AuthResponse[]>([]);
@@ -83,6 +88,16 @@ export class AdminComponent implements OnInit {
     this.loadUsers();
     this.loadCompanies();
     this.loadManagerData();
+    this.adminService.getFileExchangeSettings().subscribe(fx => this.fxSettings = fx);
+  }
+
+  saveFileExchangeSettings(): void {
+    this.fxSaving.set(true);
+    this.fxMessage.set('');
+    this.adminService.updateFileExchangeSettings(this.fxSettings).subscribe({
+      next: fx => { this.fxSettings = fx; this.fxSaving.set(false); this.fxMessage.set('Saved.'); },
+      error: e => { this.fxSaving.set(false); this.fxMessage.set(e?.error?.detail || 'Save failed'); },
+    });
   }
 
   loadUsers(): void {

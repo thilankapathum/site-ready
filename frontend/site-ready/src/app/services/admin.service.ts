@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {Observable} from 'rxjs';
-import {AuthResponse, UserRole} from '../models/api.models';
+import {AuthResponse, FileExchangeSettings, UserRole} from '../models/api.models';
 
 @Injectable({
   providedIn: 'root'
@@ -36,5 +36,13 @@ export class AdminService {
 
   deleteReport(reportId: string): Observable<void> {
     return this.http.delete<void>(`${this.BASE}/reports/${reportId}`);
+  }
+
+  getFileExchangeSettings(): Observable<FileExchangeSettings> {
+    return this.http.get<FileExchangeSettings>(`${this.BASE}/file-exchange-settings`);
+  }
+
+  updateFileExchangeSettings(settings: FileExchangeSettings): Observable<FileExchangeSettings> {
+    return this.http.put<FileExchangeSettings>(`${this.BASE}/file-exchange-settings`, settings);
   }
 }

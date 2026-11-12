@@ -256,3 +256,28 @@ export interface PendingBreakdown{
   vendors?: Breakdown[],
   engineers?: Breakdown[]
 }
+
+// ── File Exchange (non-document-controlled vendor → operator files) ──
+export interface ExchangeFile {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+  note: string | null;
+  uploadedAt: string;
+  expiresAt: string;
+  uploadedByName: string;
+  companyId: string;
+  companyName: string;
+  canDelete: boolean;
+}
+
+export interface ExchangeFileList {
+  files: ExchangeFile[];
+  maxFiles: number;
+  retentionDays: number;
+}
+
+export interface FileExchangeSettings {
+  maxFiles: number;
+  retentionDays: number;
+}

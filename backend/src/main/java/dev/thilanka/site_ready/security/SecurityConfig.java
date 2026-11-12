@@ -41,6 +41,8 @@ public class SecurityConfig {
                         .requestMatchers("/auth/login", "/auth/register").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/reports/verify/**").permitAll()
+                        // File Exchange download: authorised by a single-use token minted via an authenticated call
+                        .requestMatchers(HttpMethod.GET, "/file-exchange/*/download").permitAll()
                         .requestMatchers(HttpMethod.GET, "/companies/**").permitAll()   // ← all can read
                         .requestMatchers("/companies/**").hasRole("ADMIN")
                         .requestMatchers("/admin/**").hasRole("ADMIN")

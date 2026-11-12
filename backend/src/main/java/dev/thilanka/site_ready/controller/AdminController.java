@@ -12,7 +12,9 @@ import dev.thilanka.site_ready.repository.CompanyRepository;
 import dev.thilanka.site_ready.repository.ReportRepository;
 import dev.thilanka.site_ready.repository.ReportVersionRepository;
 import dev.thilanka.site_ready.repository.UserRepository;
+import dev.thilanka.site_ready.dto.ExchangeFileResponse;
 import dev.thilanka.site_ready.service.AuditService;
+import dev.thilanka.site_ready.service.FileExchangeService;
 import dev.thilanka.site_ready.service.ManagerService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +41,7 @@ public class AdminController {
     private final ReportRepository reportRepository;
     private final ReportVersionRepository reportVersionRepository;
     private final AuditService auditService;
+    private final FileExchangeService fileExchangeService;
 
     @GetMapping("/users")
     public ResponseEntity<List<AuthResponse>> listUsers() {
@@ -177,6 +180,18 @@ public class AdminController {
                     "reportId", report.getId().toString(), "namingKey", report.getNamingKey());
         }
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/file-exchange-settings")
+    public ResponseEntity<ExchangeFileResponse.Settings> getFileExchangeSettings() {
+        return ResponseEntity.ok(fileExchangeService.getSettings());
+    }
+
+    @PutMapping("/file-exchange-settings")
+    public ResponseEntity<ExchangeFileResponse.Settings> updateFileExchangeSettings(
+            @RequestBody ExchangeFileResponse.Settings settings
+    ) {
+        return ResponseEntity.ok(fileExchangeService.updateSettings(settings));
     }
 
     private String getIp(HttpServletRequest request) {
