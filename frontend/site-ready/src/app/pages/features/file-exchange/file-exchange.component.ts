@@ -4,7 +4,7 @@ import {FormsModule} from '@angular/forms';
 import {HttpEventType} from '@angular/common/http';
 import {Subscription} from 'rxjs';
 import {CompanyResponse, ExchangeFile, ExchangeFileList} from '../../../models/api.models';
-import {FileExchangeService, MAX_EXCHANGE_FILE_BYTES} from '../../../services/file-exchange.service';
+import {FileExchangeService} from '../../../services/file-exchange.service';
 import {CompanyService} from '../../../services/company.service';
 import {AuthService} from '../../../services/auth/auth.service';
 
@@ -22,9 +22,8 @@ interface QueueItem {
   templateUrl: './file-exchange.component.html',
 })
 export class FileExchangeComponent implements OnInit {
-  readonly maxBytes = MAX_EXCHANGE_FILE_BYTES;
-
   data = signal<ExchangeFileList | null>(null);
+  maxGb = computed(() => this.data()?.maxFileSizeGb ?? 5);
   loading = signal(true);
   error = signal('');
   vendors = signal<CompanyResponse[]>([]);
@@ -73,9 +72,10 @@ export class FileExchangeComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     const picked = Array.from(input.files ?? []);
     input.value = '';
-    const tooBig = picked.filter(f => f.size > this.maxBytes || f.size === 0);
+    const maxBytes = this.maxGb() * 1024 ** 3;
+    const tooBig = picked.filter(f => f.size > maxBytes || f.size === 0);
     this.error.set(tooBig.length
-      ? `Skipped ${tooBig.map(f => f.name).join(', ')}: files must be between 1 byte and 1 GB.` : '');
+      ? `Skipped ${tooBig.map(f => f.name).join(', ')}: files must be between 1 byte and ${this.maxGb()} GB.` : '');
     const ok = picked.filter(f => !tooBig.includes(f)).map(file => ({file, loaded: 0, status: 'pending' as const}));
     this.queue.update(q => [...q.filter(i => i.status === 'pending' || i.status === 'uploading'), ...ok]);
     this.evictionConfirmed = false;
@@ -161,7 +161,7 @@ export class FileExchangeComponent implements OnInit {
   }
 
   private msg(e: any): string {
-    if (e?.status === 413) return 'File is too large (max 1 GB).';
+    if (e?.status === 413) return `File is too large (max ${this.maxGb()} GB).`;
     return e?.error?.detail || e?.message || 'Request failed';
   }
 }

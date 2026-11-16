@@ -17,7 +17,7 @@ export class AdminComponent implements OnInit {
   activeTab = signal<'users' | 'companies' | 'assignments' | 'fileExchange'>('users');
 
   // ── File Exchange limits ──
-  fxSettings: FileExchangeSettings = {maxFiles: 100, retentionDays: 90};
+  fxSettings: FileExchangeSettings = {maxFiles: 100, retentionDays: 90, maxFileSizeGb: 5};
   fxSaving = signal(false);
   fxMessage = signal('');
 

@@ -34,7 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @RequiredArgsConstructor
 public class FileExchangeService {
 
-    public static final long MAX_FILE_BYTES = 1024L * 1024 * 1024; // 1 GiB
+    static final long GIB = 1024L * 1024 * 1024;
+    static final int MAX_FILE_SIZE_GB_CEILING = 10; // keep in sync with nginx client_max_body_size for /api/file-exchange
     static final long TOKEN_TTL_SECONDS = 60;
 
     private final ExchangeFileRepository fileRepository;
@@ -54,14 +55,17 @@ public class FileExchangeService {
             throw new AccessDeniedException("Only vendor accounts can upload to File Exchange");
         }
         if (size <= 0) throw new IllegalArgumentException("Empty file");
-        if (size > MAX_FILE_BYTES) throw new IllegalArgumentException("File exceeds the 1 GB limit");
+        FileExchangeSettings s = settings();
+        if (size > s.getMaxFileSizeGb() * GIB) {
+            throw new IllegalArgumentException("File exceeds the " + s.getMaxFileSizeGb() + " GB limit");
+        }
 
         String name = cleanName(rawName);
         String note = cleanNote(rawNote);
         UUID companyId = user.getCompany().getId();
         String key = "file-exchange/" + companyId + "/" + UUID.randomUUID();
 
-        // Stream first, outside any DB transaction (a 1 GB upload must not hold a connection)
+        // Stream first, outside any DB transaction (a multi-GB upload must not hold a connection)
         storageService.uploadStream(key, in, size);
         ExchangeFile saved;
         try {
@@ -76,7 +80,6 @@ public class FileExchangeService {
         }
         log.info("File Exchange upload: {} ({} bytes) by {} [{}]", name, size, user.getEmail(), saved.getId());
 
-        FileExchangeSettings s = settings();
         evictOverLimit(companyId, s.getMaxFiles());
         return toResponse(saved, user, s.getRetentionDays());
     }
@@ -105,7 +108,7 @@ public class FileExchangeService {
         FileExchangeSettings s = settings();
         return new ExchangeFileResponse.ListResponse(
                 files.stream().map(f -> toResponse(f, user, s.getRetentionDays())).toList(),
-                s.getMaxFiles(), s.getRetentionDays());
+                s.getMaxFiles(), s.getRetentionDays(), s.getMaxFileSizeGb());
     }
 
     public ExchangeFile get(UUID id) {
@@ -184,15 +187,19 @@ public class FileExchangeService {
 
     public ExchangeFileResponse.Settings getSettings() {
         FileExchangeSettings s = settings();
-        return new ExchangeFileResponse.Settings(s.getMaxFiles(), s.getRetentionDays());
+        return new ExchangeFileResponse.Settings(s.getMaxFiles(), s.getRetentionDays(), s.getMaxFileSizeGb());
     }
 
     public ExchangeFileResponse.Settings updateSettings(ExchangeFileResponse.Settings req) {
         if (req.maxFiles() < 1 || req.maxFiles() > 10_000) throw new IllegalArgumentException("Max files must be 1–10000");
         if (req.retentionDays() < 1 || req.retentionDays() > 3650) throw new IllegalArgumentException("Retention must be 1–3650 days");
+        if (req.maxFileSizeGb() < 1 || req.maxFileSizeGb() > MAX_FILE_SIZE_GB_CEILING) {
+            throw new IllegalArgumentException("Max file size must be 1–" + MAX_FILE_SIZE_GB_CEILING + " GB");
+        }
         FileExchangeSettings s = settings();
         s.setMaxFiles(req.maxFiles());
         s.setRetentionDays(req.retentionDays());
+        s.setMaxFileSizeGb(req.maxFileSizeGb());
         settingsRepository.save(s);
         return getSettings();
     }

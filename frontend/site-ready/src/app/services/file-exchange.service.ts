@@ -3,8 +3,6 @@ import {HttpClient, HttpEvent, HttpParams} from '@angular/common/http';
 import {map, Observable} from 'rxjs';
 import {ExchangeFile, ExchangeFileList} from '../models/api.models';
 
-export const MAX_EXCHANGE_FILE_BYTES = 1024 * 1024 * 1024; // keep in sync with FileExchangeService.MAX_FILE_BYTES
-
 @Injectable({providedIn: 'root'})
 export class FileExchangeService {
 
@@ -33,7 +31,7 @@ export class FileExchangeService {
     return this.http.delete<void>(`${this.BASE}/${id}`);
   }
 
-  /** Hands the download to the browser's own download manager (no 1 GB blob in memory). */
+  /** Hands the download to the browser's own download manager (no multi-GB blob in memory). */
   download(id: string): Observable<void> {
     return this.http.post<{ token: string }>(`${this.BASE}/${id}/download-token`, null).pipe(
       map(({token}) => {

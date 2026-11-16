@@ -26,7 +26,7 @@
       <div class="card-body gap-4">
         <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
           <label class="form-control flex-1">
-            <span class="label-text text-sm mb-1">Files (max 1 GB each)</span>
+            <span class="label-text text-sm mb-1">Files (max {{ data()?.maxFileSizeGb }} GB each)</span>
             <input type="file" multiple class="file-input file-input-bordered file-input-sm w-full"
                    (change)="onSelect($event)" [disabled]="uploading()"/>
           </label>

@@ -22,4 +22,7 @@ public class FileExchangeSettings {
 
     @Column(name = "retention_days", nullable = false)
     private int retentionDays;
+
+    @Column(name = "max_file_size_gb", nullable = false)
+    private int maxFileSizeGb;
 }

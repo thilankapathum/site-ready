@@ -1,5 +1,6 @@
 package dev.thilanka.site_ready.service;
 
+import dev.thilanka.site_ready.dto.ExchangeFileResponse;
 import dev.thilanka.site_ready.entity.Company;
 import dev.thilanka.site_ready.entity.ExchangeFile;
 import dev.thilanka.site_ready.entity.FileExchangeSettings;
@@ -44,7 +45,7 @@ class FileExchangeServiceTest {
     void setUp() {
         service.clock = Clock.fixed(now, ZoneOffset.UTC);
         when(settingsRepo.findById(FileExchangeSettings.ID))
-                .thenReturn(Optional.of(new FileExchangeSettings(1, 2, 90)));
+                .thenReturn(Optional.of(new FileExchangeSettings(1, 2, 90, 5)));
         when(files.save(any())).thenAnswer(inv -> {
             ExchangeFile f = inv.getArgument(0);
             f.setId(UUID.randomUUID());
@@ -77,8 +78,16 @@ class FileExchangeServiceTest {
         assertThrows(AccessDeniedException.class,
                 () -> service.upload(engineer, "a", 1, null, new ByteArrayInputStream(new byte[1])));
         assertThrows(IllegalArgumentException.class,
-                () -> service.upload(zteVendor, "a", FileExchangeService.MAX_FILE_BYTES + 1, null, java.io.InputStream.nullInputStream()));
+                () -> service.upload(zteVendor, "a", 5 * FileExchangeService.GIB + 1, null, java.io.InputStream.nullInputStream()));
         verifyNoInteractions(storage);
+    }
+
+    @Test
+    void settingsRejectFileSizeAboveCeiling() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateSettings(new ExchangeFileResponse.Settings(100, 90, 11)));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateSettings(new ExchangeFileResponse.Settings(100, 90, 0)));
     }
 
     @Test

@@ -275,9 +275,11 @@ export interface ExchangeFileList {
   files: ExchangeFile[];
   maxFiles: number;
   retentionDays: number;
+  maxFileSizeGb: number;
 }
 
 export interface FileExchangeSettings {
   maxFiles: number;
   retentionDays: number;
+  maxFileSizeGb: number;
 }

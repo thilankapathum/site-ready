@@ -22,7 +22,7 @@ import java.util.UUID;
 /**
  * File Exchange — vendor → operator file sharing, separate from the SSV document pipeline.
  * Uploads are a raw streamed PUT body (not multipart) so the global 50 MB multipart limit used by
- * SSV uploads is untouched and 1 GB files never get buffered to memory or a temp file.
+ * SSV uploads is untouched and multi-GB files never get buffered to memory or a temp file.
  */
 @RestController
 @RequestMapping("/file-exchange")

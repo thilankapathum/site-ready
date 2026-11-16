@@ -16,7 +16,7 @@ public record ExchangeFileResponse(
         boolean canDelete
 ) {
     /** List payload: files plus the limits the UI needs for its warnings. */
-    public record ListResponse(List<ExchangeFileResponse> files, int maxFiles, int retentionDays) {}
+    public record ListResponse(List<ExchangeFileResponse> files, int maxFiles, int retentionDays, int maxFileSizeGb) {}
 
-    public record Settings(int maxFiles, int retentionDays) {}
+    public record Settings(int maxFiles, int retentionDays, int maxFileSizeGb) {}
 }
