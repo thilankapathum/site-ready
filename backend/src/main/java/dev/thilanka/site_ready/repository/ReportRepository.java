@@ -1,15 +1,18 @@
 package dev.thilanka.site_ready.repository;
 
 import dev.thilanka.site_ready.entity.Report;
+import dev.thilanka.site_ready.entity.User;
 import dev.thilanka.site_ready.entity.enums.ReportStatus;
 import dev.thilanka.site_ready.entity.enums.Responsibility;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,6 +39,17 @@ public interface ReportRepository extends JpaRepository<Report, UUID> , JpaSpeci
     List<Report> findByCreatedByVendorIdAndDeletedFalse(UUID vendorId);
 
     List<Report> findByVendorCompanyIdAndCurrentStatusAndDeletedFalse(UUID companyId, ReportStatus status);
+
+    // Conditional flip: 0 rows means the flag was already in the requested state (or the report is gone),
+    // which makes "never issue a PAC twice" safe under concurrent admins. Bulk update also skips @PreUpdate,
+    // so updatedAt (Last Update / search ordering) is left untouched.
+    @Modifying(clearAutomatically = true)
+    @Query("""
+        UPDATE Report r SET r.pacIssued = :issued, r.pacIssuedAt = :at, r.pacIssuedBy = :by
+        WHERE r.id = :id AND r.pacIssued <> :issued AND r.deleted = false
+        """)
+    int updatePacIssued(@Param("id") UUID id, @Param("issued") boolean issued,
+                        @Param("at") OffsetDateTime at, @Param("by") User by);
 
     // Search / export — flexible filters
     @Query("""

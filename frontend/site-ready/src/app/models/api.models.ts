@@ -47,6 +47,17 @@ export interface ReportResponse {
   reviewerNotes: string | null;
   conditions: string | null;
   reviewerName: string | null;
+  // PAC (Preliminary Acceptance Certificate) — only populated for ADMIN / MANAGER / VENDOR_MANAGER
+  pacIssued?: boolean | null;
+  pacIssuedAt?: string | null;
+  pacIssuedByName?: string | null;
+}
+
+export interface PacEvent {
+  action: 'PAC_ISSUED' | 'PAC_REVOKED';
+  actorName: string;
+  occurredAt: string;
+  note: string | null;
 }
 
 // export interface PageResponse<T> {

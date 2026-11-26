@@ -3,6 +3,7 @@ import {HttpClient, HttpParams} from '@angular/common/http';
 import {map, Observable} from 'rxjs';
 import {
   AuthResponse,
+  PacEvent,
   PageResponse,
   ReportResponse,
   ReportStatus,
@@ -50,6 +51,7 @@ export class ReportService {
     engineerId?: string;
     vendorId?: string;
     vendorCompanyId?: string;
+    pacIssued?: string;
     page?: number;
     size?: number;
   }): Observable<PageResponse<ReportResponse>> {
@@ -61,6 +63,7 @@ export class ReportService {
     if (filters.engineerId) params = params.set('engineerId', filters.engineerId);
     if (filters.vendorId)   params = params.set('vendorId',   filters.vendorId);
     if (filters.vendorCompanyId) params = params.set('vendorCompanyId', filters.vendorCompanyId);
+    if (filters.pacIssued)  params = params.set('pacIssued',  filters.pacIssued);
     params = params.set('page', filters.page ?? 0).set('size', filters.size ?? 20);
     return this.http.get<PageResponse<ReportResponse>>(`${this.BASE}/search`, { params });
   }
@@ -112,6 +115,14 @@ export class ReportService {
     let params = new HttpParams();
     if (engineerId) params = params.set('engineerId', engineerId);
     return this.http.patch<ReportResponse>(`${this.BASE}/${reportId}/assign-engineer`, null, {params});
+  }
+
+  setPac(reportId: string, issued: boolean, note: string): Observable<ReportResponse> {
+    return this.http.patch<ReportResponse>(`${this.BASE}/${reportId}/pac`, {issued, note});
+  }
+
+  getPacHistory(reportId: string): Observable<PacEvent[]> {
+    return this.http.get<PacEvent[]>(`${this.BASE}/${reportId}/pac-history`);
   }
 
   downloadVersionPdf(reportId: string, versionId: string): Observable<Blob> {

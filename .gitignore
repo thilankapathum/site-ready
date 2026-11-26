@@ -2,3 +2,5 @@
 .idea
 /keystore/
 future-plans.md
+# Local-only test credentials
+*.local.md

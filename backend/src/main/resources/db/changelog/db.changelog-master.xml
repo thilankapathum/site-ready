@@ -17,5 +17,6 @@
     <include file="classpath:db/changelog/changes/010-add-vendor-manager-role.xml"/>
     <include file="classpath:db/changelog/changes/011-file-exchange.xml"/>
     <include file="classpath:db/changelog/changes/012-file-exchange-max-size.xml"/>
+    <include file="classpath:db/changelog/changes/013-pac-issued.xml"/>
 
 </databaseChangeLog>

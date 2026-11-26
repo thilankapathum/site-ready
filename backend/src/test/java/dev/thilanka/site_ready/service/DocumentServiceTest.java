@@ -295,4 +295,32 @@ class DocumentServiceTest {
         report.setDeleted(true);
         assertTrue(documentService.verify(v.getId(), null).isEmpty());
     }
+
+    @Test
+    void setPacIssued_enforcesApprovalAndOnlyOnce() {
+        User admin = User.builder().id(UUID.randomUUID()).fullName("Ada Admin").role(UserRole.ADMIN).build();
+        Report report = Report.builder().id(UUID.randomUUID()).currentVersion(1)
+                .currentStatus(ReportStatus.PENDING_REVIEW).build();
+        when(reportRepository.findById(report.getId())).thenReturn(Optional.of(report));
+
+        // Not approved yet -> rejected before touching the flag
+        assertThrows(IllegalStateException.class,
+                () -> documentService.setPacIssued(report.getId(), true, null, admin, "ip"));
+        verify(reportRepository, never()).updatePacIssued(any(), anyBoolean(), any(), any());
+
+        // Approved -> first issue succeeds and is audited with the note
+        report.setCurrentStatus(ReportStatus.APPROVED);
+        when(reportRepository.updatePacIssued(eq(report.getId()), eq(true), any(), eq(admin))).thenReturn(1, 0);
+        documentService.setPacIssued(report.getId(), true, " PAC-001 ", admin, "ip");
+        verify(reportRepository).updatePacIssued(eq(report.getId()), eq(true), any(), eq(admin));
+
+        // Second issue: conditional update changes nothing -> 409
+        assertThrows(IllegalStateException.class,
+                () -> documentService.setPacIssued(report.getId(), true, null, admin, "ip"));
+
+        // Revoke is allowed regardless of status
+        report.setCurrentStatus(ReportStatus.RESUBMISSION_REQUIRED);
+        when(reportRepository.updatePacIssued(report.getId(), false, null, null)).thenReturn(1);
+        assertDoesNotThrow(() -> documentService.setPacIssued(report.getId(), false, "wrong site", admin, "ip"));
+    }
 }

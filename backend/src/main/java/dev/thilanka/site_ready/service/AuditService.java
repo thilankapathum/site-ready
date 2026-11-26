@@ -1,5 +1,6 @@
 package dev.thilanka.site_ready.service;
 
+import dev.thilanka.site_ready.dto.PacEventResponse;
 import dev.thilanka.site_ready.entity.AuditLog;
 import dev.thilanka.site_ready.entity.ReportVersion;
 import dev.thilanka.site_ready.entity.User;
@@ -7,9 +8,12 @@ import dev.thilanka.site_ready.entity.enums.AuditAction;
 import dev.thilanka.site_ready.repository.AuditLogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -34,5 +38,12 @@ public class AuditService {
 
     public void log(ReportVersion version, User actor, AuditAction action, String ipAddress) {
         log(version, actor, action, ipAddress, new String[0]);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PacEventResponse> pacHistory(UUID reportId) {
+        return auditLogRepository.findByReportVersionReportIdAndActionInOrderByOccurredAtDesc(
+                        reportId, List.of(AuditAction.PAC_ISSUED, AuditAction.PAC_REVOKED))
+                .stream().map(PacEventResponse::from).toList();
     }
 }

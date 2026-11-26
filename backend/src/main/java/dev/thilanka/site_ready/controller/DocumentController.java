@@ -1,5 +1,6 @@
 package dev.thilanka.site_ready.controller;
 
+import dev.thilanka.site_ready.dto.PacEventResponse;
 import dev.thilanka.site_ready.dto.ReportResponse;
 import dev.thilanka.site_ready.dto.ReviewRequest;
 
@@ -120,6 +121,7 @@ public class DocumentController {
             @RequestParam(required = false) UUID engineerId,
             @RequestParam(required = false) UUID vendorId,
             @RequestParam(required = false) UUID vendorCompanyId,
+            @RequestParam(required = false) Boolean pacIssued,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal User currentUser
@@ -128,11 +130,13 @@ public class DocumentController {
         if (currentUser.getRole().isVendorSide()) {
             vendorCompanyId = currentUser.getCompany().getId();
         }
+        boolean showPac = canSeePac(currentUser);
 
         Page<Report> reports = documentService.search(
                 siteId, project, rat, status, engineerId, vendorId, vendorCompanyId,
+                showPac ? pacIssued : null,
                 PageRequest.of(page, size, Sort.by("updatedAt").descending()));
-        return ResponseEntity.ok(reports.map(r -> ReportResponse.from(r, null)));
+        return ResponseEntity.ok(reports.map(r -> ReportResponse.from(r, null, showPac)));
     }
 
 
@@ -145,14 +149,17 @@ public class DocumentController {
             @RequestParam(required = false) UUID engineerId,
             @RequestParam(required = false) UUID vendorId,
             @RequestParam(required = false) UUID vendorCompanyId,
+            @RequestParam(required = false) Boolean pacIssued,
             @AuthenticationPrincipal User currentUser
     ) throws Exception {
 
         UUID derivedVendorCompanyId = currentUser.getRole().isVendorSide()
                 ? currentUser.getCompany().getId() : vendorCompanyId;
 
-        List<Report> reports = documentService.searchAll(siteId, project, rat, status, engineerId, vendorId, derivedVendorCompanyId);
-        byte[] data = exportService.exportExcel(reports);
+        boolean showPac = canSeePac(currentUser);
+        List<Report> reports = documentService.searchAll(siteId, project, rat, status, engineerId, vendorId,
+                derivedVendorCompanyId, showPac ? pacIssued : null);
+        byte[] data = exportService.exportExcel(reports, showPac);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"ssv-reports.xlsx\"")
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
@@ -168,12 +175,15 @@ public class DocumentController {
             @RequestParam(required = false) UUID engineerId,
             @RequestParam(required = false) UUID vendorId,
             @RequestParam(required = false) UUID vendorCompanyId,
+            @RequestParam(required = false) Boolean pacIssued,
             @AuthenticationPrincipal User currentUser
     ) {
         UUID derivedVendorCompanyId = currentUser.getRole().isVendorSide()
                 ? currentUser.getCompany().getId() : vendorCompanyId;
-        List<Report> reports = documentService.searchAll(siteId, project, rat, status, engineerId, vendorId, derivedVendorCompanyId);
-        byte[] data = exportService.exportCsv(reports);
+        boolean showPac = canSeePac(currentUser);
+        List<Report> reports = documentService.searchAll(siteId, project, rat, status, engineerId, vendorId,
+                derivedVendorCompanyId, showPac ? pacIssued : null);
+        byte[] data = exportService.exportCsv(reports, showPac);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"ssv-reports.csv\"")
                 .contentType(MediaType.parseMediaType("text/csv"))
@@ -204,7 +214,34 @@ public class DocumentController {
         ReportVersion latest = versionRepository
                 .findByReportIdOrderByVersionNumberDesc(reportId)
                 .stream().findFirst().orElse(null);
-        return ResponseEntity.ok(ReportResponse.from(report, latest));
+        return ResponseEntity.ok(ReportResponse.from(report, latest, canSeePac(user)));
+    }
+
+    public record PacRequest(boolean issued, String note) {}
+
+    @PatchMapping("/{reportId}/pac")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ReportResponse> setPac(
+            @PathVariable UUID reportId,
+            @RequestBody PacRequest body,
+            @AuthenticationPrincipal User user,
+            HttpServletRequest request
+    ) {
+        Report report = documentService.setPacIssued(reportId, body.issued(), body.note(), user, getIp(request));
+        ReportVersion latest = versionRepository
+                .findByReportIdOrderByVersionNumberDesc(reportId)
+                .stream().findFirst().orElse(null);
+        return ResponseEntity.ok(ReportResponse.from(report, latest, true));
+    }
+
+    @GetMapping("/{reportId}/pac-history")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'VENDOR_MANAGER')")
+    public ResponseEntity<List<PacEventResponse>> pacHistory(
+            @PathVariable UUID reportId,
+            @AuthenticationPrincipal User user
+    ) {
+        reportAccessService.assertCanRead(reportId, user);
+        return ResponseEntity.ok(auditService.pacHistory(reportId));
     }
 
     @GetMapping("/{reportId}/versions")
@@ -342,6 +379,12 @@ public class DocumentController {
         return versionRepository.findById(versionId)
                 .filter(v -> v.getReport().getId().equals(reportId))
                 .orElseThrow(() -> new IllegalArgumentException("Version not found"));
+    }
+
+    // PAC (Preliminary Acceptance Certificate) status is finance-sensitive: admins and managers only
+    private boolean canSeePac(User user) {
+        UserRole role = user.getRole();
+        return role == UserRole.ADMIN || role == UserRole.MANAGER || role == UserRole.VENDOR_MANAGER;
     }
 
     private String getIp(HttpServletRequest request) {

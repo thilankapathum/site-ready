@@ -28,7 +28,7 @@
 
   <div class="card bg-base-100 border border-base-300 shrink-0">
     <div class="card-body p-4">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" [class]="isOperator() ? 'lg:grid-cols-7' : 'lg:grid-cols-6'">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" [class]="filterGridCols()">
         <div class="form-control">
           <label class="label py-1"><span class="label-text text-xs font-medium">Site ID</span></label>
           <input type="text" class="input input-bordered input-xs" placeholder="e.g. KYKAN1" [(ngModel)]="filters.siteId" (keydown.enter)="search()"/>
@@ -81,6 +81,16 @@
             </select>
           </div>
         }
+        @if (canSeePac()) {
+          <div class="form-control">
+            <label class="label py-1" for="pac-filter"><span class="label-text text-xs font-medium">PAC</span></label>
+            <select id="pac-filter" class="select select-bordered select-xs" [(ngModel)]="filters.pacIssued">
+              <option value="">Any</option>
+              <option value="true">Issued</option>
+              <option value="false">Not issued</option>
+            </select>
+          </div>
+        }
         <div class="form-control">
           <label class="label py-1">
             <span class="ml-auto text-xs text-base-content/50 self-center">
@@ -130,6 +140,9 @@
             <th>Engineer</th>
             <th>Vendor</th>
             <th>Updated</th>
+            @if (canSeePac()) {
+              <th class="text-center">PAC</th>
+            }
             <th>Download</th>
           </tr>
           </thead>
@@ -160,6 +173,21 @@
                   <p class="text-xs text-base-content/40">{{ r.vendorCompany }}</p>
                 </td>
                 <td class="text-xs text-base-content/60 whitespace-nowrap">{{ formatDate(r.updatedAt) }}</td>
+                @if (canSeePac()) {
+                  <td class="text-center">
+                    @if (r.pacIssued) {
+                      <span class="badge badge-success badge-outline badge-sm gap-1 whitespace-nowrap"
+                            [title]="'PAC issued ' + (r.pacIssuedAt ? formatDate(r.pacIssuedAt) : '')">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+                        </svg>
+                        Issued
+                      </span>
+                    } @else {
+                      <span class="text-base-content/30" title="No PAC issued">—</span>
+                    }
+                  </td>
+                }
                 <td>
                   <button class="btn btn-ghost btn-xs gap-1" (click)="$event.stopPropagation(); download(r)">
                     <svg class="w-3.5 h-3.5 text-base-content/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">

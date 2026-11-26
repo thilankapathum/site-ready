@@ -34,6 +34,10 @@ export class SearchComponent implements OnInit {
   user = this.auth.currentUser;
   // Operator side (engineer/manager/admin) can filter by vendor company; vendors are locked to their own server-side
   isOperator = computed(() => !this.auth.hasRole('VENDOR', 'VENDOR_MANAGER'));
+  // PAC status is shown (and filterable/exported) for admins and managers only
+  canSeePac = computed(() => this.auth.hasRole('ADMIN', 'MANAGER', 'VENDOR_MANAGER'));
+  filterGridCols = computed(() =>
+    ['', '', '', '', '', '', 'lg:grid-cols-6', 'lg:grid-cols-7', 'lg:grid-cols-8'][6 + +this.isOperator() + +this.canSeePac()]);
 
   exportingExcel: boolean = false;
   exportingCsv: boolean = false;
@@ -61,8 +65,8 @@ export class SearchComponent implements OnInit {
     return `${start}–${end}`;
   });
 
-  filters: { siteId: string; project: string; rat: string; status: string; engineerId: string; vendorCompanyId: string } = {
-    siteId: '', project: '', status: '', rat: '', engineerId: '', vendorCompanyId: ''
+  filters: { siteId: string; project: string; rat: string; status: string; engineerId: string; vendorCompanyId: string; pacIssued: string } = {
+    siteId: '', project: '', status: '', rat: '', engineerId: '', vendorCompanyId: '', pacIssued: ''
   };
 
   constructor(private reportService: ReportService, private router: Router, private route: ActivatedRoute,
@@ -83,6 +87,7 @@ export class SearchComponent implements OnInit {
         status: q.get('status') ?? '',
         engineerId: q.get('engineerId') ?? '',
         vendorCompanyId: q.get('vendorCompanyId') ?? '',
+        pacIssued: q.get('pacIssued') ?? '',
       };
       this.page.set(Number(q.get('page')) || 0);
       this.pageSize = Number(q.get('size')) || 10;
@@ -120,6 +125,7 @@ export class SearchComponent implements OnInit {
       status: (this.filters.status || undefined) as ReportStatus | undefined,
       engineerId: this.filters.engineerId || undefined,
       vendorCompanyId: this.filters.vendorCompanyId || undefined,
+      pacIssued: this.filters.pacIssued || undefined,
       page: this.page(),
       size: this.pageSize
     }).subscribe({
@@ -134,7 +140,7 @@ export class SearchComponent implements OnInit {
   }
 
   reset(): void {
-    this.filters = {siteId: '', project: '', rat: '', status: '', engineerId: '', vendorCompanyId: ''};
+    this.filters = {siteId: '', project: '', rat: '', status: '', engineerId: '', vendorCompanyId: '', pacIssued: ''};
     this.search();
   }
 
@@ -196,6 +202,7 @@ export class SearchComponent implements OnInit {
       ...(this.filters.status && {status: this.filters.status}),
       ...(this.filters.engineerId && {engineerId: this.filters.engineerId}),
       ...(this.filters.vendorCompanyId && {vendorCompanyId: this.filters.vendorCompanyId}),
+      ...(this.filters.pacIssued && {pacIssued: this.filters.pacIssued}),
     };
   }
 

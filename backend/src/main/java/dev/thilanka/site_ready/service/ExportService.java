@@ -19,7 +19,16 @@ public class ExportService {
 
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-    public byte[] exportExcel(List<Report> reports) throws IOException {
+    private static final String[] HEADERS = {
+            "Site ID", "Project", "RAT", "Version", "Status", "Responsibility",
+            "Assigned Engineer", "Uploader", "Vendor", "Created At", "Last Updated", "Naming Key"
+    };
+    // PAC columns only for ADMIN / MANAGER / VENDOR_MANAGER exports
+    private static final String[] HEADERS_WITH_PAC = java.util.stream.Stream
+            .concat(java.util.Arrays.stream(HEADERS), java.util.stream.Stream.of("PAC Issued", "PAC Issued At"))
+            .toArray(String[]::new);
+
+    public byte[] exportExcel(List<Report> reports, boolean includePac) throws IOException {
         try (XSSFWorkbook wb = new XSSFWorkbook()) {
             Sheet sheet = wb.createSheet("SSV Reports");
             sheet.setDefaultColumnWidth(20);
@@ -47,10 +56,7 @@ public class ExportService {
             sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 9));
 
             // Column headers
-            String[] headers = {
-                    "Site ID", "Project", "RAT", "Version", "Status", "Responsibility",
-                    "Assigned Engineer", "Uploader","Vendor", "Created At", "Last Updated", "Naming Key"
-            };
+            String[] headers = includePac ? HEADERS_WITH_PAC : HEADERS;
             Row headerRow = sheet.createRow(2);
             for (int i = 0; i < headers.length; i++) {
                 Cell cell = headerRow.createCell(i);
@@ -81,6 +87,10 @@ public class ExportService {
                 setCellValue(row, 9, r.getCreatedAt() != null ? r.getCreatedAt().format(FMT) : "");
                 setCellValue(row, 10, r.getUpdatedAt() != null ? r.getUpdatedAt().format(FMT) : "");
                 setCellValue(row, 11, r.getNamingKey());
+                if (includePac) {
+                    setCellValue(row, 12, r.isPacIssued() ? "Yes" : "No");
+                    setCellValue(row, 13, r.getPacIssuedAt() != null ? r.getPacIssuedAt().format(FMT) : "");
+                }
             }
 
             // Auto-size columns
@@ -92,9 +102,9 @@ public class ExportService {
         }
     }
 
-    public byte[] exportCsv(List<Report> reports) {
+    public byte[] exportCsv(List<Report> reports, boolean includePac) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Site ID,Project,RAT,Version,Status,Responsibility,Assigned Engineer,Uploader,Vendor,Created At,Last Updated,Naming Key\n");
+        sb.append(String.join(",", includePac ? HEADERS_WITH_PAC : HEADERS)).append("\n");
         for (Report r : reports) {
             sb.append(csv(r.getSiteId())).append(",")
                     .append(csv(r.getProject())).append(",")
@@ -107,7 +117,12 @@ public class ExportService {
                     .append(csv(r.getVendorCompany().getName())).append(",")
                     .append(r.getCreatedAt() != null ? r.getCreatedAt().format(FMT) : "").append(",")
                     .append(r.getUpdatedAt() != null ? r.getUpdatedAt().format(FMT) : "").append(",")
-                    .append(csv(r.getNamingKey())).append("\n");
+                    .append(csv(r.getNamingKey()));
+            if (includePac) {
+                sb.append(",").append(r.isPacIssued() ? "Yes" : "No")
+                        .append(",").append(r.getPacIssuedAt() != null ? r.getPacIssuedAt().format(FMT) : "");
+            }
+            sb.append("\n");
         }
         return sb.toString().getBytes();
     }

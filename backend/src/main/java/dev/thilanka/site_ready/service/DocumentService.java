@@ -547,11 +547,47 @@ public class DocumentService {
         return reportRepository.findByCreatedByVendorIdAndDeletedFalse(user.getId(), pageable);
     }
 
+    private static final int PAC_NOTE_MAX = 500;
+
+    /**
+     * Flips the admin-only "PAC Issued" flag. Issuing requires an approved/conditionally approved report;
+     * the conditional update rejects a second issue (or a revoke of a non-issued PAC) with 409.
+     */
+    @Transactional
+    public Report setPacIssued(UUID reportId, boolean issued, String note, User admin, String ip) {
+        Report report = reportRepository.findById(reportId)
+                .filter(r -> !r.isDeleted())
+                .orElseThrow(() -> new IllegalArgumentException("Report not found"));
+        if (issued && report.getCurrentStatus() != ReportStatus.APPROVED
+                && report.getCurrentStatus() != ReportStatus.CONDITIONALLY_APPROVED) {
+            throw new IllegalStateException(
+                    "A PAC can only be issued for an approved or conditionally approved report.");
+        }
+        String trimmed = note == null ? "" : note.trim();
+        if (trimmed.length() > PAC_NOTE_MAX) {
+            throw new IllegalArgumentException("Note must be at most " + PAC_NOTE_MAX + " characters.");
+        }
+
+        int changed = reportRepository.updatePacIssued(
+                reportId, issued, issued ? OffsetDateTime.now() : null, issued ? admin : null);
+        if (changed == 0) {
+            throw new IllegalStateException(issued
+                    ? "A PAC has already been issued for this report."
+                    : "No PAC is currently issued for this report.");
+        }
+
+        String[] kv = trimmed.isEmpty() ? new String[0] : new String[]{"note", trimmed};
+        versionRepository.findByReportIdAndVersionNumber(reportId, report.getCurrentVersion())
+                .ifPresent(v -> auditService.log(v, admin,
+                        issued ? AuditAction.PAC_ISSUED : AuditAction.PAC_REVOKED, ip, kv));
+        return reportRepository.findById(reportId).orElseThrow();
+    }
+
     public Page<Report> search(String siteId, String project, String rat,
                                ReportStatus status, UUID engineerId,
-                               UUID vendorId, UUID vendorCompanyId, Pageable pageable) {
+                               UUID vendorId, UUID vendorCompanyId, Boolean pacIssued, Pageable pageable) {
         return reportRepository.findAll(
-                ReportSpecification.filter(siteId, project, rat, status, engineerId, vendorId, vendorCompanyId),
+                ReportSpecification.filter(siteId, project, rat, status, engineerId, vendorId, vendorCompanyId, pacIssued),
                 pageable
         );
     }
@@ -567,9 +603,9 @@ public class DocumentService {
 
     public List<Report> searchAll(String siteId, String project, String rat,
                                   ReportStatus status, UUID engineerId,
-                                  UUID vendorId, UUID vendorCompanyId) {
+                                  UUID vendorId, UUID vendorCompanyId, Boolean pacIssued) {
         return reportRepository.findAll(
-                ReportSpecification.filter(siteId, project, rat, status, engineerId, vendorId, vendorCompanyId),
+                ReportSpecification.filter(siteId, project, rat, status, engineerId, vendorId, vendorCompanyId, pacIssued),
                 Sort.by("siteId").ascending().and(Sort.by("project").ascending())
         );
     }
