@@ -47,6 +47,12 @@ export class SearchComponent implements OnInit {
     return q ? this.projects().filter(p => p.toLowerCase().includes(q)) : this.projects();
   });
 
+  engineerQuery = signal('');
+  filteredEngineers = computed(() => {
+    const q = this.engineerQuery().trim().toLowerCase();
+    return q ? this.engineers().filter(e => e.fullName.toLowerCase().includes(q)) : this.engineers();
+  });
+
   exportingExcel: boolean = false;
   exportingCsv: boolean = false;
 
@@ -113,6 +119,16 @@ export class SearchComponent implements OnInit {
       const sel = this.filters.project.toLowerCase();
       if (clearStale && sel && !list.some(p => p.toLowerCase() === sel)) this.filters.project = '';
     });
+  }
+
+  engineerName(id: string): string {
+    return this.engineers().find(e => e.userId === id)?.fullName ?? '';
+  }
+
+  selectEngineer(id: string): void {
+    this.filters.engineerId = id;
+    this.engineerQuery.set('');
+    (document.activeElement as HTMLElement | null)?.blur(); // closes the DaisyUI focus dropdown
   }
 
   selectProject(project: string): void {
