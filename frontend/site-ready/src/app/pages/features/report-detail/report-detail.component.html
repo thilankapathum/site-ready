@@ -57,7 +57,7 @@
       <p class="text-base-content/60 text-sm">Report not found.</p>
       <button class="btn btn-ghost btn-sm" (click)="goBack()">Back</button>
     </div>
-  } @else {
+  } @else if (report()) {
 
     <!-- ── Metadata card (Redesigned) ── -->
     <div class="card bg-base-100 border border-base-300 overflow-hidden">

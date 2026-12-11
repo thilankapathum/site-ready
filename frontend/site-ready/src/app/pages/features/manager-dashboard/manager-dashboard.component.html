@@ -113,8 +113,9 @@
             </thead>
             <tbody>
               @for (e of stats(); track e.engineerId) {
-                <tr class="bg-opacity-5 hover:bg-base-200/80"
-                    [class.bg-error]="e.longestPendingDays !== null && e.longestPendingDays > 7">
+                <tr class="bg-opacity-5 hover:bg-base-200/80 cursor-pointer"
+                    [class.bg-error]="e.longestPendingDays !== null && e.longestPendingDays > 7"
+                    title="View this engineer's reports" (click)="openSearch(e)">
                 <td>
                   <div>
                     <p class="font-medium text-sm">{{ e.engineerName }}</p>
@@ -122,18 +123,22 @@
                   </div>
                 </td>
                 <td class="text-center">
-                  <span class="font-mono font-bold">{{ e.totalReports }}</span>
+                  <span class="font-mono font-bold hover:underline" title="View all reports"
+                        (click)="openSearch(e, '', $event)">{{ e.totalReports }}</span>
                 </td>
                 <td class="text-center">
                   @if (e.pendingReview > 0) {
-                    <span class="badge badge-info badge-sm">{{ e.pendingReview }}</span>
+                    <span class="badge badge-info badge-sm hover:brightness-90" title="View pending reports"
+                          (click)="openSearch(e, 'PENDING_REVIEW', $event)">{{ e.pendingReview }}</span>
                   } @else {
                     <span class="text-base-content/30 text-xs">—</span>
                   }
                 </td>
                 <td class="text-center">
                   @if (e.resubmissionRequired > 0) {
-                    <span class="badge badge-warning badge-sm badge-outline">
+                    <span class="badge badge-warning badge-sm badge-outline hover:brightness-90"
+                          title="View reports awaiting resubmission"
+                          (click)="openSearch(e, 'RESUBMISSION_REQUIRED', $event)">
                             {{ e.resubmissionRequired }}
                           </span>
                   } @else {
@@ -143,9 +148,12 @@
                 <td class="text-center">
                   @if (e.totalApproved > 0) {
                     <div class="flex flex-col items-center">
-                      <span class="badge badge-success badge-sm">{{ e.totalApproved }}</span>
+                      <span class="badge badge-success badge-sm hover:brightness-90" title="View approved reports"
+                            (click)="openSearch(e, 'APPROVED', $event)">{{ e.totalApproved }}</span>
                       @if (e.conditionallyApproved > 0) {
-                        <span class="text-xs text-base-content/50 mt-0.5">
+                        <span class="text-xs text-base-content/50 mt-0.5 hover:underline"
+                              title="View conditionally approved reports"
+                              (click)="openSearch(e, 'CONDITIONALLY_APPROVED', $event)">
                                 ({{ e.conditionallyApproved }} cond.)
                               </span>
                       }
@@ -156,7 +164,8 @@
                 </td>
                 <td class="text-center">
                   @if (e.rejected > 0) {
-                    <span class="badge badge-error badge-sm badge-outline">{{ e.rejected }}</span>
+                    <span class="badge badge-error badge-sm badge-outline hover:brightness-90" title="View rejected reports"
+                          (click)="openSearch(e, 'REJECTED', $event)">{{ e.rejected }}</span>
                   } @else {
                     <span class="text-base-content/30 text-xs">—</span>
                   }
@@ -182,9 +191,10 @@
                                   [class.text-success]="e.longestPendingDays < 7">
                               {{ e.longestPendingDays }}d
                             </span>
-                      @if (e.longestPendingReport) {
-                        <span class="text-xs text-base-content/40 font-mono truncate max-w-24"
-                              [title]="e.longestPendingReport">
+                      @if (e.longestPendingReport && e.longestPendingReportId) {
+                        <span class="text-xs text-base-content/40 font-mono truncate max-w-24 hover:underline"
+                              [title]="'Open ' + e.longestPendingReport"
+                              (click)="openReport(e.longestPendingReportId, $event)">
                                 {{ e.longestPendingReport }}
                               </span>
                       }
