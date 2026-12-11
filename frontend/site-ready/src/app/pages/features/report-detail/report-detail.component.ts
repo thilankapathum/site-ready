@@ -1,6 +1,6 @@
 import {Component, computed, input, OnInit, signal} from '@angular/core';
 import {
-  AuthResponse, PageDiff,
+  AuthResponse, PacEvent, PageDiff,
   ReportResponse,
   STATUS_BADGE_CLASS,
   STATUS_LABELS,
@@ -213,6 +213,23 @@ export class ReportDetailComponent implements OnInit {
 
   deleting = signal(false);
 
+  // ── PAC (Preliminary Acceptance Certificate) ──
+  // Visible to admins and managers only; only the admin can flip it (enforced server-side too)
+  canSeePac = computed(() => this.auth.hasRole('ADMIN', 'MANAGER', 'VENDOR_MANAGER'));
+  pacHistory = signal<PacEvent[]>([]);
+  pacConfirm = signal<'issue' | 'revoke' | null>(null);
+  pacNote = '';
+  pacSaving = signal(false);
+  pacError = signal('');
+  pacJustIssued = signal(false);
+  pacState = computed<'issued' | 'pending' | 'ineligible'>(() => {
+    const r = this.report();
+    if (r?.pacIssued) return 'issued';
+    return r && (r.currentStatus === 'APPROVED' || r.currentStatus === 'CONDITIONALLY_APPROVED')
+      ? 'pending' : 'ineligible';
+  });
+  latestPacNote = computed(() => this.pacHistory().find(e => e.action === 'PAC_ISSUED')?.note ?? null);
+
   // False when opened directly (QR link, new tab, refresh) — there is no in-app page to go back to
   private readonly canGoBack = !!this.router.getCurrentNavigation()?.previousNavigation;
 
@@ -260,6 +277,7 @@ export class ReportDetailComponent implements OnInit {
         }
       }
     });
+    if (this.canSeePac()) this.loadPacHistory();
     this.reportService.getVersions(this.id()).subscribe({
       next: v => {
         this.versions.set(v);
@@ -332,6 +350,45 @@ export class ReportDetailComponent implements OnInit {
       error: err => {
         this.deleting.set(false);
         this.actionError.set(err.error?.detail ?? 'Failed to delete report.');
+      },
+    });
+  }
+
+  loadPacHistory(): void {
+    this.reportService.getPacHistory(this.id()).subscribe({
+      next: h => this.pacHistory.set(h),
+      error: () => this.pacHistory.set([]),
+    });
+  }
+
+  openPacConfirm(mode: 'issue' | 'revoke'): void {
+    this.pacNote = '';
+    this.pacError.set('');
+    this.pacConfirm.set(mode);
+  }
+
+  confirmPac(): void {
+    const mode = this.pacConfirm();
+    if (!mode || this.pacSaving()) return;
+    const issuing = mode === 'issue';
+    this.pacSaving.set(true);
+    this.pacError.set('');
+    this.reportService.setPac(this.id(), issuing, this.pacNote).subscribe({
+      next: r => {
+        this.report.set(r);
+        this.pacSaving.set(false);
+        this.pacConfirm.set(null);
+        this.pacJustIssued.set(issuing);
+        this.loadPacHistory();
+      },
+      error: err => {
+        this.pacSaving.set(false);
+        this.pacError.set(err.error?.detail ?? (issuing ? 'Could not mark the PAC as issued.' : 'Could not revoke the PAC.'));
+        // Someone else may have flipped it meanwhile — show the current state
+        if (err.status === 409) {
+          this.reportService.getReport(this.id()).subscribe(r => this.report.set(r));
+          this.loadPacHistory();
+        }
       },
     });
   }

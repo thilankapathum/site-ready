@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Preliminary Acceptance Certificate: admin marks a report once the PAC has been handed to the vendor -->
+    <changeSet id="013-pac-issued" author="ssv-dms">
+        <addColumn tableName="reports">
+            <column name="pac_issued" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pac_issued_at" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="pac_issued_by" type="UUID"/>
+        </addColumn>
+
+        <addForeignKeyConstraint baseTableName="reports"
+                                 baseColumnNames="pac_issued_by"
+                                 constraintName="fk_reports_pac_issued_by"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+    </changeSet>
+
+    <changeSet id="013-add-pac-audit-actions" author="ssv-dms">
+        <sql>ALTER TYPE audit_action ADD VALUE IF NOT EXISTS 'PAC_ISSUED';</sql>
+        <sql>ALTER TYPE audit_action ADD VALUE IF NOT EXISTS 'PAC_REVOKED';</sql>
+    </changeSet>
+
+</databaseChangeLog>

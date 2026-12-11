@@ -12,6 +12,8 @@
             (click)="activeTab.set('companies')">Company Management</button>
     <button class="tab" [class.tab-active]="activeTab() === 'assignments'"
             (click)="activeTab.set('assignments')">Engineer Assignments</button>
+    <button class="tab" [class.tab-active]="activeTab() === 'fileExchange'"
+            (click)="activeTab.set('fileExchange')">File Exchange</button>
   </div>
 
   @if (activeTab() === 'users') {
@@ -360,6 +362,37 @@
           }
         </div>
 
+      </div>
+    </div>
+  }
+
+  @if (activeTab() === 'fileExchange') {
+    <div class="card bg-white border border-base-300 max-w-xl">
+      <div class="card-body gap-4">
+        <div>
+          <h2 class="font-semibold">File Exchange limits</h2>
+          <p class="text-sm opacity-60">Applies to every vendor company. When a vendor uploads past the file limit,
+            their oldest files are deleted. Files older than the retention period are deleted hourly.</p>
+        </div>
+        <label class="form-control">
+          <span class="label-text text-sm mb-1">Max files per vendor company</span>
+          <input type="number" min="1" max="10000" class="input input-bordered input-sm"
+                 [(ngModel)]="fxSettings.maxFiles"/>
+        </label>
+        <label class="form-control">
+          <span class="label-text text-sm mb-1">Retention (days)</span>
+          <input type="number" min="1" max="3650" class="input input-bordered input-sm"
+                 [(ngModel)]="fxSettings.retentionDays"/>
+        </label>
+        <label class="form-control">
+          <span class="label-text text-sm mb-1">Max file size per upload (GB, 1–10)</span>
+          <input type="number" min="1" max="10" step="1" class="input input-bordered input-sm"
+                 [(ngModel)]="fxSettings.maxFileSizeGb"/>
+        </label>
+        @if (fxMessage()) { <p class="text-sm">{{ fxMessage() }}</p> }
+        <div class="flex justify-end">
+          <button class="btn btn-primary btn-sm" (click)="saveFileExchangeSettings()" [disabled]="fxSaving()">Save</button>
+        </div>
       </div>
     </div>
   }

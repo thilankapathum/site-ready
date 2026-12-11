@@ -1,14 +1,17 @@
 import {Component, computed, OnInit, signal} from '@angular/core';
-import {EngineerStatsResponse} from '../../../models/api.models';
+import {CompanyResponse, EngineerStatsResponse} from '../../../models/api.models';
 import {ManagerService} from '../../../services/manager.service';
 import {RouterLink} from '@angular/router';
 import {NgClass} from '@angular/common';
 import {AuthService} from '../../../services/auth/auth.service';
+import {CompanyService} from '../../../services/company.service';
+import {FormsModule} from '@angular/forms';
 
 @Component({
   selector: 'app-manager-dashboard',
   imports: [
     RouterLink,
+    FormsModule,
   ],
   templateUrl: './manager-dashboard.component.html',
   styleUrl: './manager-dashboard.component.css'
@@ -18,6 +21,17 @@ export class ManagerDashboardComponent implements OnInit {
 
   stats   = signal<EngineerStatsResponse[]>([]);
   loading = signal(true);
+
+  vendors       = signal<CompanyResponse[]>([]);
+  projects      = signal<string[]>([]);
+  vendorFilter  = '';
+  projectFilter = signal('');
+  projectQuery  = signal('');
+
+  filteredProjects = computed(() => {
+    const q = this.projectQuery().trim().toLowerCase();
+    return q ? this.projects().filter(p => p.toLowerCase().includes(q)) : this.projects();
+  });
 
   summaryStats = computed(() => {
     const s = this.stats();
@@ -38,10 +52,35 @@ export class ManagerDashboardComponent implements OnInit {
   teamPending = computed(() => this.stats().reduce((a, e) => a + e.pendingReview, 0));
   teamApproved = computed(() => this.stats().reduce((a, e) => a + e.totalApproved, 0));
 
-  constructor(private managerService: ManagerService, private auth: AuthService,) {}
+  constructor(private managerService: ManagerService, private auth: AuthService,
+              private companyService: CompanyService) {}
 
   ngOnInit(): void {
-    this.managerService.getEngineersStats().subscribe({
+    this.companyService.listVendors().subscribe(v => this.vendors.set(v));
+    this.loadProjects();
+    this.loadStats();
+  }
+
+  onVendorChange(): void {
+    this.projectFilter.set('');
+    this.loadProjects();
+    this.loadStats();
+  }
+
+  selectProject(project: string): void {
+    this.projectFilter.set(project);
+    this.projectQuery.set('');
+    (document.activeElement as HTMLElement | null)?.blur(); // closes the DaisyUI focus dropdown
+    this.loadStats();
+  }
+
+  private loadProjects(): void {
+    this.managerService.getTeamProjects(this.vendorFilter).subscribe(p => this.projects.set(p));
+  }
+
+  private loadStats(): void {
+    this.loading.set(true);
+    this.managerService.getEngineersStats(this.vendorFilter, this.projectFilter()).subscribe({
       next: s => { this.stats.set(s); this.loading.set(false); },
       error: () => this.loading.set(false),
     });

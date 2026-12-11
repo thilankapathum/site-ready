@@ -47,6 +47,17 @@ export interface ReportResponse {
   reviewerNotes: string | null;
   conditions: string | null;
   reviewerName: string | null;
+  // PAC (Preliminary Acceptance Certificate) — only populated for ADMIN / MANAGER / VENDOR_MANAGER
+  pacIssued?: boolean | null;
+  pacIssuedAt?: string | null;
+  pacIssuedByName?: string | null;
+}
+
+export interface PacEvent {
+  action: 'PAC_ISSUED' | 'PAC_REVOKED';
+  actorName: string;
+  occurredAt: string;
+  note: string | null;
 }
 
 // export interface PageResponse<T> {
@@ -255,4 +266,31 @@ export interface PendingBreakdown{
   rats: Breakdown[],
   vendors?: Breakdown[],
   engineers?: Breakdown[]
+}
+
+// ── File Exchange (non-document-controlled vendor → operator files) ──
+export interface ExchangeFile {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+  note: string | null;
+  uploadedAt: string;
+  expiresAt: string;
+  uploadedByName: string;
+  companyId: string;
+  companyName: string;
+  canDelete: boolean;
+}
+
+export interface ExchangeFileList {
+  files: ExchangeFile[];
+  maxFiles: number;
+  retentionDays: number;
+  maxFileSizeGb: number;
+}
+
+export interface FileExchangeSettings {
+  maxFiles: number;
+  retentionDays: number;
+  maxFileSizeGb: number;
 }

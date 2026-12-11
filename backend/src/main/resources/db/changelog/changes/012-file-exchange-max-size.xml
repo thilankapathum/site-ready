@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Admin-configurable per-file size limit for File Exchange (GiB, 1-10). -->
+    <changeSet id="012-file-exchange-max-size" author="ssv-dms">
+        <addColumn tableName="file_exchange_settings">
+            <column name="max_file_size_gb" type="INT" defaultValueNumeric="5">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

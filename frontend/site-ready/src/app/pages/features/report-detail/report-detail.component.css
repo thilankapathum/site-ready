@@ -1,0 +1,97 @@
+/* ── PAC seal: an ink-stamp mark that reads at a glance (issued / pending / not eligible) ── */
+.pac-seal {
+  --seal: oklch(var(--bc) / 0.35);
+  position: relative;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 9999px;
+  border: 2px solid var(--seal);
+  color: var(--seal);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.05rem;
+}
+
+.pac-seal__ring {
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  border: 1px dashed currentColor;
+  opacity: 0.6;
+}
+
+.pac-seal__label {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+
+.pac-seal--issued {
+  --seal: oklch(var(--su));
+  background: oklch(var(--su) / 0.08);
+  transform: rotate(-8deg);
+}
+
+.pac-seal--pending {
+  border-style: dashed;
+}
+
+.pac-seal--ineligible {
+  --seal: oklch(var(--bc) / 0.18);
+}
+
+.pac-seal--ineligible .pac-seal__ring {
+  display: none;
+}
+
+/* Only animates right after the admin marks it issued — confirms what just changed */
+.pac-seal--stamp {
+  animation: pac-stamp 420ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+@keyframes pac-stamp {
+  0% { transform: rotate(-8deg) scale(1.6); opacity: 0; }
+  60% { transform: rotate(-8deg) scale(0.94); opacity: 1; }
+  100% { transform: rotate(-8deg) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pac-seal--stamp { animation: none; }
+}
+
+/* ── PAC history: a thin vertical rail, newest first ── */
+.pac-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pac-history__item {
+  position: relative;
+  padding: 0 0 0.75rem 1.1rem;
+  border-left: 2px solid oklch(var(--bc) / 0.1);
+}
+
+.pac-history__item:last-child {
+  padding-bottom: 0;
+  border-left-color: transparent;
+}
+
+.pac-history__item::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 0.35rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: oklch(var(--su));
+  box-shadow: 0 0 0 3px oklch(var(--b1));
+}
+
+.pac-history__item--revoked::before {
+  background: oklch(var(--er));
+}

@@ -74,20 +74,42 @@ public class ManagerService {
 
     // ── Dashboard stats ──
 
-    public List<EngineerStatsResponse> getEngineersStats(UUID managerId) {
+    public List<EngineerStatsResponse> getEngineersStats(UUID managerId, UUID vendorCompanyId, String project) {
         List<User> engineers = getEngineersForManager(managerId);
         return engineers.stream()
-                .map(this::buildEngineerStats)
+                .map(e -> buildEngineerStats(e, vendorCompanyId, project))
                 .sorted(Comparator.comparing(EngineerStatsResponse::engineerName))
                 .toList();
     }
 
+    // Distinct projects across the manager's team reports, optionally limited to one vendor company
+    public List<String> getTeamProjects(UUID managerId, UUID vendorCompanyId) {
+        return getEngineerIdsForManager(managerId).stream()
+                .flatMap(eid -> reportRepository.findByAssignedEngineerIdAndDeletedFalse(eid).stream())
+                .filter(r -> matches(r, vendorCompanyId, null))
+                .map(Report::getProject)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(() -> new TreeSet<>(String.CASE_INSENSITIVE_ORDER)))
+                .stream().toList();
+    }
+
+    private static boolean matches(Report r, UUID vendorCompanyId, String project) {
+        return (vendorCompanyId == null
+                || (r.getVendorCompany() != null && vendorCompanyId.equals(r.getVendorCompany().getId())))
+                && (project == null || project.isBlank() || project.equalsIgnoreCase(r.getProject()));
+    }
+
     private EngineerStatsResponse buildEngineerStats(User engineer) {
+        return buildEngineerStats(engineer, null, null);
+    }
+
+    EngineerStatsResponse buildEngineerStats(User engineer, UUID vendorCompanyId, String project) {
         UUID eid = engineer.getId();
 
-        // All reports assigned to this engineer
-        List<Report> reports =
-                reportRepository.findByAssignedEngineerIdAndDeletedFalse(eid);
+        // All reports assigned to this engineer (narrowed by the optional vendor/project filter)
+        List<Report> reports = reportRepository.findByAssignedEngineerIdAndDeletedFalse(eid).stream()
+                .filter(r -> matches(r, vendorCompanyId, project))
+                .toList();
 
         long total = reports.size();
         long pending = reports.stream().filter(r -> r.getCurrentStatus() == ReportStatus.PENDING_REVIEW).count();
@@ -99,11 +121,8 @@ public class ManagerService {
 
         // Average review time: time between vendor upload and engineer's review upload
         // Computed across all reviewed versions assigned to this engineer
-        List<Report> assignedReports =
-                reportRepository.findByAssignedEngineerIdAndDeletedFalse(eid);
-
         List<Double> reviewHours = new ArrayList<>();
-        for (Report report : assignedReports) {
+        for (Report report : reports) {
             List<ReportVersion> versions =
                     versionRepository.findByReportIdOrderByVersionNumberDesc(report.getId());
             for (ReportVersion v : versions) {

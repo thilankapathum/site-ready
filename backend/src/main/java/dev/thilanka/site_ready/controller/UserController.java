@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Comparator;
 import java.util.List;
 
 @RestController
@@ -28,6 +29,7 @@ public class UserController {
                 .stream()
                 .map(u -> new AuthResponse(null, u.getId().toString(), u.getEmail(),
                         u.getFullName(), u.getRole().name(), u.isActive(),null, u.getCompany().getId().toString(),u.getCompany().getName(),u.getCompany().getType().name()))
+                .sorted(Comparator.comparing(AuthResponse::fullName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         return ResponseEntity.ok(engineers);
     }

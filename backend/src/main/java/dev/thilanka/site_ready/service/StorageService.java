@@ -8,6 +8,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.UUID;
 
@@ -54,6 +56,58 @@ public class StorageService {
             return is.readAllBytes();
         } catch (Exception e) {
             throw new RuntimeException("Failed to download from MinIO: " + objectKey, e);
+        }
+    }
+
+    /**
+     * Stream an object of known size to MinIO (MinIO does multipart itself for large objects).
+     * A client that disconnects mid-upload can surface as a plain early EOF that the MinIO client
+     * does not treat as an error, so the bytes actually read and the stored object's size are both
+     * verified; on any mismatch the object is removed and the upload fails.
+     */
+    public void uploadStream(String objectKey, InputStream in, long size) {
+        String bucket = appProperties.minio().bucket();
+        long[] read = {0};
+        InputStream counting = new FilterInputStream(in) {
+            @Override public int read() throws IOException {
+                int b = super.read();
+                if (b >= 0) read[0]++;
+                return b;
+            }
+            @Override public int read(byte[] buf, int off, int len) throws IOException {
+                int n = super.read(buf, off, len);
+                if (n > 0) read[0] += n;
+                return n;
+            }
+        };
+        long stored;
+        try {
+            minioClient.putObject(PutObjectArgs.builder()
+                    .bucket(bucket)
+                    .object(objectKey)
+                    .stream(counting, size, -1)
+                    .contentType("application/octet-stream")
+                    .build());
+            stored = read[0] == size
+                    ? minioClient.statObject(StatObjectArgs.builder().bucket(bucket).object(objectKey).build()).size()
+                    : -1;
+        } catch (Exception e) {
+            delete(objectKey);
+            throw new RuntimeException("Failed to upload to MinIO: " + objectKey, e);
+        }
+        if (stored != size) {
+            delete(objectKey);
+            throw new IllegalStateException("Upload incomplete: received " + read[0] + " of " + size + " bytes");
+        }
+    }
+
+    /** Open an object for streaming; the caller must close the stream. */
+    public InputStream openStream(String objectKey) {
+        String bucket = appProperties.minio().bucket();
+        try {
+            return minioClient.getObject(GetObjectArgs.builder().bucket(bucket).object(objectKey).build());
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to open from MinIO: " + objectKey, e);
         }
     }
 

@@ -17,8 +17,16 @@ export class ManagerService {
     return this.http.get<AuthResponse[]>(`${this.BASE}/engineers`);
   }
 
-  getEngineersStats(): Observable<EngineerStatsResponse[]> {
-    return this.http.get<EngineerStatsResponse[]>(`${this.BASE}/stats`);
+  getEngineersStats(vendorCompanyId = '', project = ''): Observable<EngineerStatsResponse[]> {
+    let params = new HttpParams();
+    if (vendorCompanyId) params = params.set('vendorCompanyId', vendorCompanyId);
+    if (project)         params = params.set('project', project);
+    return this.http.get<EngineerStatsResponse[]>(`${this.BASE}/stats`, { params });
+  }
+
+  getTeamProjects(vendorCompanyId = ''): Observable<string[]> {
+    const params = vendorCompanyId ? new HttpParams().set('vendorCompanyId', vendorCompanyId) : undefined;
+    return this.http.get<string[]>(`${this.BASE}/projects`, { params });
   }
 
   getQueue(page = 0, size = 20): Observable<PageResponse<ReportResponse>> {

@@ -83,6 +83,18 @@ public class Report {
     @JoinColumn(name = "deleted_by")
     private User deletedBy;
 
+    // Preliminary Acceptance Certificate — admin-only flag, see DocumentService.setPacIssued
+    @Column(name = "pac_issued", nullable = false)
+    @Builder.Default
+    private boolean pacIssued = false;
+
+    @Column(name = "pac_issued_at")
+    private OffsetDateTime pacIssuedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pac_issued_by")
+    private User pacIssuedBy;
+
     @PrePersist
     protected void onCreate() {
         createdAt = updatedAt = OffsetDateTime.now();

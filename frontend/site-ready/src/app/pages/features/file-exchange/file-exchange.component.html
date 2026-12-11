@@ -1,0 +1,171 @@
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold">File Exchange</h1>
+    <p class="text-base-content/60 text-sm mt-1">
+      @if (isVendor()) {
+        Share supporting files (logs, drive-test data, photos, etc.) with the operator.
+      } @else {
+        Supporting files shared by vendors.
+      }
+      @if (data(); as d) {
+        Files are deleted automatically after
+        <b>{{ d.retentionDays }}</b> days.
+      }
+    </p>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-error">
+      <span>{{ error() }}</span>
+      <button class="btn btn-ghost btn-xs" (click)="error.set('')">Dismiss</button>
+    </div>
+  }
+
+  @if (isVendor()) {
+    <div class="card bg-white border border-base-300">
+      <div class="card-body gap-4">
+        <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
+          <label class="form-control flex-1">
+            <span class="label-text text-sm mb-1">Files (max {{ data()?.maxFileSizeGb }} GB each)</span>
+            <input type="file" multiple class="file-input file-input-bordered file-input-sm w-full"
+                   (change)="onSelect($event)" [disabled]="uploading()"/>
+          </label>
+          <label class="form-control flex-1">
+            <span class="label-text text-sm mb-1">Note (optional, applies to this batch)</span>
+            <input type="text" maxlength="500" class="input input-bordered input-sm w-full"
+                   [(ngModel)]="note" [disabled]="uploading()" placeholder="e.g. Drive test logs for site ABC123"/>
+          </label>
+        </div>
+
+        @if (evictions().length && pending().length) {
+          <div class="alert alert-warning text-sm items-start">
+            <div class="space-y-1">
+              <p class="font-semibold">
+                Your team's limit is {{ data()?.maxFiles }} files. Uploading will permanently delete
+                the {{ evictions().length }} oldest file(s):
+              </p>
+              <ul class="list-disc list-inside">
+                @for (f of evictions(); track f.id) {
+                  <li>{{ f.fileName }} <span class="opacity-60">({{ f.uploadedAt | date:'mediumDate' }})</span></li>
+                }
+              </ul>
+              <label class="flex items-center gap-2 cursor-pointer pt-1">
+                <input type="checkbox" class="checkbox checkbox-sm" [(ngModel)]="evictionConfirmed"/>
+                I understand these files will be deleted
+              </label>
+            </div>
+          </div>
+        }
+
+        @if (queue().length) {
+          <ul class="space-y-2">
+            @for (item of queue(); track item) {
+              <li class="border border-base-300 rounded-lg p-3 text-sm">
+                <div class="flex items-center gap-2">
+                  <span class="font-medium truncate flex-1">{{ item.file.name }}</span>
+                  <span class="opacity-60 shrink-0">
+                    @if (item.status === 'uploading') { {{ size(item.loaded) }} / }{{ size(item.file.size) }}
+                  </span>
+                  @switch (item.status) {
+                    @case ('pending') {
+                      <button class="btn btn-ghost btn-xs" (click)="removePending(item)" [disabled]="uploading()">Remove</button>
+                    }
+                    @case ('uploading') {
+                      <span class="badge badge-info badge-sm">{{ percent(item) }}%</span>
+                      <button class="btn btn-ghost btn-xs text-error" (click)="cancel(item)">Cancel</button>
+                    }
+                    @case ('done') { <span class="badge badge-success badge-sm">Uploaded</span> }
+                    @case ('cancelled') { <span class="badge badge-ghost badge-sm">Cancelled</span> }
+                    @case ('error') { <span class="badge badge-error badge-sm">Failed</span> }
+                  }
+                </div>
+                @if (item.status === 'uploading') {
+                  <progress class="progress progress-primary w-full mt-2" [value]="item.loaded" [max]="item.file.size"></progress>
+                }
+                @if (item.error) {
+                  <p class="text-error text-xs mt-1">{{ item.error }}</p>
+                }
+              </li>
+            }
+          </ul>
+          <div class="flex gap-2 justify-end">
+            <button class="btn btn-ghost btn-sm" (click)="clearFinished()" [disabled]="uploading()">Clear list</button>
+            <button class="btn btn-primary btn-sm" (click)="start()"
+                    [disabled]="uploading() || !pending().length || (evictions().length > 0 && !evictionConfirmed)">
+              @if (uploading()) { <span class="loading loading-spinner loading-xs"></span> Uploading… }
+              @else { Upload {{ pending().length }} file(s) }
+            </button>
+          </div>
+          @if (uploading()) {
+            <p class="text-xs opacity-60 text-right">Keep this page open until uploads finish.</p>
+          }
+        }
+      </div>
+    </div>
+  }
+
+  <div class="card bg-white border border-base-300">
+    <div class="card-body gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 class="font-semibold flex-1">
+          Files
+          @if (data(); as d) {
+            <span class="opacity-60 font-normal text-sm">({{ d.files.length }}{{ isVendor() ? ' of ' + d.maxFiles : '' }})</span>
+          }
+        </h2>
+        @if (!isVendor()) {
+          <select class="select select-bordered select-sm" [(ngModel)]="companyFilter" (ngModelChange)="load()">
+            <option value="">All vendors</option>
+            @for (v of vendors(); track v.id) {
+              <option [value]="v.id">{{ v.name }}</option>
+            }
+          </select>
+        }
+        <button class="btn btn-ghost btn-sm" (click)="load()">Refresh</button>
+      </div>
+
+      @if (loading()) {
+        <span class="loading loading-spinner loading-md mx-auto"></span>
+      } @else if (!data()?.files?.length) {
+        <p class="text-sm opacity-60 text-center py-6">No files yet.</p>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="table table-sm">
+            <thead>
+            <tr>
+              <th>File</th>
+              @if (!isVendor()) { <th>Vendor</th> }
+              <th>Size</th>
+              <th>Uploaded by</th>
+              <th>Uploaded</th>
+              <th>Expires</th>
+              <th></th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (f of data()!.files; track f.id) {
+                <tr>
+                  <td class="max-w-xs">
+                    <div class="font-medium break-all">{{ f.fileName }}</div>
+                    @if (f.note) { <div class="text-xs opacity-60 whitespace-pre-line">{{ f.note }}</div> }
+                  </td>
+                  @if (!isVendor()) { <td>{{ f.companyName }}</td> }
+                  <td class="whitespace-nowrap">{{ size(f.sizeBytes) }}</td>
+                  <td>{{ f.uploadedByName }}</td>
+                  <td class="whitespace-nowrap">{{ f.uploadedAt | date:'medium' }}</td>
+                  <td class="whitespace-nowrap" [class.text-warning]="daysLeft(f) <= 7">in {{ daysLeft(f) }} d</td>
+                  <td class="whitespace-nowrap text-right">
+                    <button class="btn btn-ghost btn-xs" (click)="download(f)">Download</button>
+                    @if (f.canDelete) {
+                      <button class="btn btn-ghost btn-xs text-error" (click)="remove(f)">Delete</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </div>
+</div>

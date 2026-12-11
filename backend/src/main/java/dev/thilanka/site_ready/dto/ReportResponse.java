@@ -30,9 +30,17 @@ public record ReportResponse(
         String reviewStatus,
         String reviewerNotes,
         String conditions,
-        String reviewerName
+        String reviewerName,
+        // PAC fields are null unless the viewer is ADMIN / MANAGER / VENDOR_MANAGER
+        Boolean pacIssued,
+        OffsetDateTime pacIssuedAt,
+        String pacIssuedByName
 ) {
     public static ReportResponse from(Report r, ReportVersion v) {
+        return from(r, v, false);
+    }
+
+    public static ReportResponse from(Report r, ReportVersion v, boolean showPac) {
         return new ReportResponse(
                 r.getId(),
                 r.getSiteId(),
@@ -57,7 +65,10 @@ public record ReportResponse(
                 v != null && v.getReviewStatus() != null ? v.getReviewStatus().name() : null,
                 v != null ? v.getReviewerNotes() : null,
                 v != null ? v.getConditions() : null,
-                v != null && v.getReviewedBy() != null ? v.getReviewedBy().getFullName() : null
+                v != null && v.getReviewedBy() != null ? v.getReviewedBy().getFullName() : null,
+                showPac ? r.isPacIssued() : null,
+                showPac ? r.getPacIssuedAt() : null,
+                showPac && r.getPacIssuedBy() != null ? r.getPacIssuedBy().getFullName() : null
         );
     }
 }

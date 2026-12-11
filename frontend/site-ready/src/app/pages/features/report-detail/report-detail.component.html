@@ -274,6 +274,144 @@
       }
     </div>
 
+    <!-- ── PAC (Preliminary Acceptance Certificate) — admins & managers only ── -->
+    @if (report() && canSeePac()) {
+      <section class="card bg-base-100 border overflow-hidden"
+               [class]="pacState() === 'issued' ? 'border-success/30' : 'border-base-300'"
+               aria-labelledby="pac-heading">
+        <div class="card-body p-5 gap-4">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+
+            <!-- The seal: the one bold element on this card -->
+            <div class="pac-seal shrink-0"
+                 [class.pac-seal--issued]="pacState() === 'issued'"
+                 [class.pac-seal--pending]="pacState() === 'pending'"
+                 [class.pac-seal--ineligible]="pacState() === 'ineligible'"
+                 [class.pac-seal--stamp]="pacJustIssued()"
+                 aria-hidden="true">
+              <span class="pac-seal__ring"></span>
+              @if (pacState() === 'issued') {
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+                </svg>
+              }
+              <span class="pac-seal__label">PAC</span>
+            </div>
+
+            <div class="flex-1 min-w-0">
+              <h2 id="pac-heading" class="text-xs font-bold tracking-wider text-base-content/40 uppercase">
+                Preliminary Acceptance Certificate
+              </h2>
+              @switch (pacState()) {
+                @case ('issued') {
+                  <p class="text-lg font-semibold text-success mt-0.5">PAC issued</p>
+                  <p class="text-sm text-base-content/70">
+                    {{ report()!.pacIssuedAt ? formatDate(report()!.pacIssuedAt!) : '—' }}
+                    @if (report()!.pacIssuedByName) {
+                      by <span class="font-medium">{{ report()!.pacIssuedByName }}</span>
+                    }
+                  </p>
+                  @if (latestPacNote()) {
+                    <p class="text-xs text-base-content/60 mt-1 break-words">{{ latestPacNote() }}</p>
+                  }
+                }
+                @case ('pending') {
+                  <p class="text-lg font-semibold mt-0.5">No PAC issued yet</p>
+                  <p class="text-sm text-base-content/60">
+                    This report is {{ statusLabel(report()!.currentStatus).toLowerCase() }}.
+                    @if (isAdmin()) {
+                      Mark it once the certificate has been handed to the vendor.
+                    }
+                  </p>
+                }
+                @case ('ineligible') {
+                  <p class="text-lg font-semibold text-base-content/50 mt-0.5">Not eligible yet</p>
+                  <p class="text-sm text-base-content/50">A PAC can be issued once this report is approved.</p>
+                }
+              }
+            </div>
+
+            @if (isAdmin() && !pacConfirm()) {
+              @if (pacState() === 'pending') {
+                <button class="btn btn-success btn-sm shrink-0" (click)="openPacConfirm('issue')">
+                  Mark PAC as issued
+                </button>
+              } @else if (pacState() === 'issued') {
+                <button class="btn btn-ghost btn-xs text-error shrink-0" (click)="openPacConfirm('revoke')">
+                  Revoke PAC
+                </button>
+              }
+            }
+          </div>
+
+          <!-- Inline confirmation (admin) -->
+          @if (pacConfirm(); as mode) {
+            <div class="pac-confirm rounded-lg border p-4 space-y-3"
+                 [class]="mode === 'issue' ? 'border-success/40 bg-success/5' : 'border-error/30 bg-error/5'">
+              <p class="text-sm">
+                @if (mode === 'issue') {
+                  Record that a PAC was issued for
+                  <span class="font-semibold">{{ report()!.siteId }} / {{ report()!.project }} (V{{ report()!.currentVersion }})</span>.
+                  A PAC can only be issued once per report.
+                } @else {
+                  Revoke the PAC for
+                  <span class="font-semibold">{{ report()!.siteId }} / {{ report()!.project }}</span>?
+                  Only do this if it was marked by mistake. The change stays in the history.
+                }
+              </p>
+              <label class="form-control block">
+                <span class="label-text text-xs font-medium block mb-1">
+                  {{ mode === 'issue' ? 'PAC reference number or note' : 'Reason' }}
+                  <span class="text-base-content/40 font-normal">(optional)</span>
+                </span>
+                <input type="text" class="input input-bordered input-sm w-full" maxlength="500"
+                       [placeholder]="mode === 'issue' ? 'e.g. PAC/2026/0142' : 'e.g. Marked on the wrong report'"
+                       [(ngModel)]="pacNote" (keydown.enter)="confirmPac()" (keydown.escape)="pacConfirm.set(null)"/>
+              </label>
+              @if (pacError()) {
+                <div class="alert alert-error text-sm py-2" role="alert">{{ pacError() }}</div>
+              }
+              <div class="flex justify-end gap-2">
+                <button class="btn btn-ghost btn-sm" (click)="pacConfirm.set(null)" [disabled]="pacSaving()">Cancel</button>
+                <button class="btn btn-sm" [class.btn-success]="mode === 'issue'" [class.btn-error]="mode === 'revoke'"
+                        (click)="confirmPac()" [disabled]="pacSaving()">
+                  @if (pacSaving()) {
+                    <span class="loading loading-spinner loading-xs"></span>
+                  }
+                  {{ mode === 'issue' ? 'Mark as issued' : 'Revoke PAC' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          <!-- Flip history -->
+          @if (pacHistory().length > 0) {
+            <div class="border-t border-base-200 pt-3">
+              <h3 class="text-xs font-medium text-base-content/50 mb-2">History</h3>
+              <ol class="pac-history">
+                @for (e of pacHistory(); track e.occurredAt) {
+                  <li class="pac-history__item" [class.pac-history__item--revoked]="e.action === 'PAC_REVOKED'">
+                    <div class="flex flex-wrap items-baseline gap-x-2 text-sm">
+                      <span class="font-medium"
+                            [class.text-success]="e.action === 'PAC_ISSUED'"
+                            [class.text-error]="e.action === 'PAC_REVOKED'">
+                        {{ e.action === 'PAC_ISSUED' ? 'Issued' : 'Revoked' }}
+                      </span>
+                      <span class="text-base-content/70">by {{ e.actorName }}</span>
+                      <time class="text-xs text-base-content/50" [attr.datetime]="e.occurredAt">{{ formatDate(e.occurredAt) }}</time>
+                    </div>
+                    @if (e.note) {
+                      <p class="text-xs text-base-content/60 break-words">{{ e.note }}</p>
+                    }
+                  </li>
+                }
+              </ol>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
     <!--    &lt;!&ndash; ── Metadata card ── &ndash;&gt;-->
       <!--    <div class="card bg-base-100 border border-base-300 ">-->
       <!--      <div class="card-body p-5">-->

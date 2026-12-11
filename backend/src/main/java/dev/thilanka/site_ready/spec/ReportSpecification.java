@@ -14,11 +14,13 @@ public class ReportSpecification {
     public static Specification<Report> filter(
             String siteId, String project, String rat,
             ReportStatus status, UUID engineerId,
-            UUID vendorId, UUID vendorCompanyId   // ← new
+            UUID vendorId, UUID vendorCompanyId, Boolean pacIssued
     ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.isFalse(root.get("deleted")));
+            if (pacIssued != null)
+                predicates.add(cb.equal(root.get("pacIssued"), pacIssued));
             if (siteId != null && !siteId.isBlank())
                 predicates.add(cb.like(cb.lower(root.get("siteId")), "%" + siteId.toLowerCase() + "%"));
             if (project != null && !project.isBlank())
