@@ -51,6 +51,15 @@ public interface ReportRepository extends JpaRepository<Report, UUID> , JpaSpeci
     int updatePacIssued(@Param("id") UUID id, @Param("issued") boolean issued,
                         @Param("at") OffsetDateTime at, @Param("by") User by);
 
+    // Project picker on the search page, optionally limited to one vendor company
+    @Query("""
+        SELECT DISTINCT r.project FROM Report r
+        WHERE r.deleted = false
+          AND (:vendorCompanyId IS NULL OR r.vendorCompany.id = :vendorCompanyId)
+        ORDER BY r.project
+        """)
+    List<String> findDistinctProjects(@Param("vendorCompanyId") UUID vendorCompanyId);
+
     // Search / export — flexible filters
     @Query("""
         SELECT r FROM Report r

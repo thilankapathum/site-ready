@@ -68,6 +68,12 @@ export class ReportService {
     return this.http.get<PageResponse<ReportResponse>>(`${this.BASE}/search`, { params });
   }
 
+  // Distinct project names for the search picker (server locks vendors to their own company)
+  getProjects(vendorCompanyId = ''): Observable<string[]> {
+    const params = vendorCompanyId ? new HttpParams().set('vendorCompanyId', vendorCompanyId) : undefined;
+    return this.http.get<string[]>(`${this.BASE}/projects`, { params });
+  }
+
   searchQueue(filters: {
     status?: ReportStatus | '';
     page?: number;

@@ -1,6 +1,8 @@
 package dev.thilanka.site_ready.controller;
 
+import dev.thilanka.site_ready.entity.Company;
 import dev.thilanka.site_ready.entity.Report;
+import dev.thilanka.site_ready.entity.enums.UserRole;
 import dev.thilanka.site_ready.entity.ReportVersion;
 import dev.thilanka.site_ready.entity.User;
 import dev.thilanka.site_ready.repository.ReportVersionRepository;
@@ -39,5 +41,18 @@ class DocumentControllerTest {
                 () -> controller.downloadReviewedVersion(ownReportId, otherVersion.getId(), vendor, req));
         verify(documentService, never()).downloadVersionStamped(any(), any(), any());
         verify(documentService, never()).downloadReviewedStamped(any(), any(), any());
+    }
+
+    @Test
+    void projectsForVendorAreLockedToOwnCompany() {
+        Company own = new Company();
+        own.setId(UUID.randomUUID());
+        User vendor = new User();
+        vendor.setRole(UserRole.VENDOR);
+        vendor.setCompany(own);
+
+        controller.projects(UUID.randomUUID(), vendor);
+
+        verify(documentService).listProjects(own.getId());
     }
 }

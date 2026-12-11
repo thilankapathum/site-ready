@@ -601,6 +601,10 @@ public class DocumentService {
         );
     }
 
+    public List<String> listProjects(UUID vendorCompanyId) {
+        return reportRepository.findDistinctProjects(vendorCompanyId);
+    }
+
     public List<Report> searchAll(String siteId, String project, String rat,
                                   ReportStatus status, UUID engineerId,
                                   UUID vendorId, UUID vendorCompanyId, Boolean pacIssued) {

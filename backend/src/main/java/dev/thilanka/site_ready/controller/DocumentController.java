@@ -140,6 +140,19 @@ public class DocumentController {
     }
 
 
+    // Distinct project names for the search page's project picker
+    @GetMapping("/projects")
+    public ResponseEntity<List<String>> projects(
+            @RequestParam(required = false) UUID vendorCompanyId,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        // Vendors only ever see their own company's projects — same rule as search
+        if (currentUser.getRole().isVendorSide()) {
+            vendorCompanyId = currentUser.getCompany().getId();
+        }
+        return ResponseEntity.ok(documentService.listProjects(vendorCompanyId));
+    }
+
     @GetMapping("/export/excel")
     public ResponseEntity<byte[]> exportExcel(
             @RequestParam(required = false) String siteId,

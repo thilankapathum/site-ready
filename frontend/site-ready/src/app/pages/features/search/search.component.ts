@@ -39,6 +39,14 @@ export class SearchComponent implements OnInit {
   filterGridCols = computed(() =>
     ['', '', '', '', '', '', 'lg:grid-cols-6', 'lg:grid-cols-7', 'lg:grid-cols-8'][6 + +this.isOperator() + +this.canSeePac()]);
 
+  projects = signal<string[]>([]);
+  projectQuery = signal('');
+  private projectsVendor: string | null = null; // vendor the project list was last loaded for
+  filteredProjects = computed(() => {
+    const q = this.projectQuery().trim().toLowerCase();
+    return q ? this.projects().filter(p => p.toLowerCase().includes(q)) : this.projects();
+  });
+
   exportingExcel: boolean = false;
   exportingCsv: boolean = false;
 
@@ -91,8 +99,26 @@ export class SearchComponent implements OnInit {
       };
       this.page.set(Number(q.get('page')) || 0);
       this.pageSize = Number(q.get('size')) || 10;
+      if (this.filters.vendorCompanyId !== this.projectsVendor) this.loadProjects();
       this.doSearch();
     });
+  }
+
+  // clearStale: on a user vendor change, drop a selected project the new vendor doesn't have
+  loadProjects(clearStale = false): void {
+    const vendor = this.filters.vendorCompanyId;
+    this.projectsVendor = vendor;
+    this.reportService.getProjects(vendor).subscribe(list => {
+      this.projects.set(list);
+      const sel = this.filters.project.toLowerCase();
+      if (clearStale && sel && !list.some(p => p.toLowerCase() === sel)) this.filters.project = '';
+    });
+  }
+
+  selectProject(project: string): void {
+    this.filters.project = project;
+    this.projectQuery.set('');
+    (document.activeElement as HTMLElement | null)?.blur(); // closes the DaisyUI focus dropdown
   }
 
   search(): void {
