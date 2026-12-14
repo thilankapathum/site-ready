@@ -131,6 +131,24 @@ export class SearchComponent implements OnInit {
     (document.activeElement as HTMLElement | null)?.blur(); // closes the DaisyUI focus dropdown
   }
 
+  // filters.status is a comma-joined list (URL ?status=A,B); the backend matches any of them
+  readonly statusOptions: ReportStatus[] =
+    ['PENDING_REVIEW', 'APPROVED', 'CONDITIONALLY_APPROVED', 'REJECTED', 'RESUBMISSION_REQUIRED'];
+
+  selectedStatuses(): string[] {
+    return this.filters.status ? this.filters.status.split(',') : [];
+  }
+
+  toggleStatus(s: string): void {
+    const sel = this.selectedStatuses();
+    const next = sel.includes(s) ? sel.filter(x => x !== s) : [...sel, s];
+    this.filters.status = this.statusOptions.filter(o => next.includes(o)).join(','); // stable order
+  }
+
+  statusSummary(): string {
+    return this.selectedStatuses().map(s => this.label(s)).join(', ') || 'All statuses';
+  }
+
   selectProject(project: string): void {
     this.filters.project = project;
     this.projectQuery.set('');

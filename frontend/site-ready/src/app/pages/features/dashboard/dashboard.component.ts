@@ -58,7 +58,7 @@ export class DashboardComponent implements OnInit {
       label: 'Approved',
       value: this.approvedCount(),
       color: 'text-success',
-      status: 'APPROVED,CONDITIONALLY_APPROVED', // matches Search's "Approved (all)" option
+      status: 'APPROVED,CONDITIONALLY_APPROVED', // ticks both boxes in Search's status picker
       sub: `Includes ${this.conditionallyApprovedCount()} Approved Conditionally`
     }
   ]);

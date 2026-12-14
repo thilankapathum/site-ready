@@ -76,15 +76,27 @@
         </div>
         <div class="form-control">
           <label class="label py-1"><span class="label-text text-xs font-medium">Status</span></label>
-          <select class="select select-bordered select-xs" [(ngModel)]="filters.status">
-            <option value="">All statuses</option>
-            <option value="PENDING_REVIEW">Pending Review</option>
-            <option value="APPROVED,CONDITIONALLY_APPROVED">Approved (all)</option>
-            <option value="APPROVED">Approved</option>
-            <option value="CONDITIONALLY_APPROVED">Conditionally Approved</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="RESUBMISSION_REQUIRED">Resubmission Required</option>
-          </select>
+          <!-- Multi-select status picker (DaisyUI focus dropdown); stays open while ticking boxes -->
+          <div class="dropdown w-full">
+            <div tabindex="0" role="button" aria-label="Filter by status"
+                 class="select select-bordered select-xs w-full items-center">
+              <span class="truncate" [class.opacity-60]="!filters.status">{{ statusSummary() }}</span>
+            </div>
+            <div tabindex="0" class="dropdown-content z-20 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow">
+              <ul class="menu menu-xs p-0 w-full">
+                @for (s of statusOptions; track s) {
+                  <li>
+                    <label class="flex items-center gap-2">
+                      <input type="checkbox" class="checkbox checkbox-xs"
+                             [checked]="selectedStatuses().includes(s)" (change)="toggleStatus(s)"/>
+                      {{ label(s) }}
+                    </label>
+                  </li>
+                }
+                <li><a [class.disabled]="!filters.status" (click)="filters.status = ''">Clear</a></li>
+              </ul>
+            </div>
+          </div>
         </div>
         <div class="form-control">
           <label class="label py-1"><span class="label-text text-xs font-medium">Engineer</span></label>
