@@ -40,10 +40,10 @@ export class ManagerDashboardComponent implements OnInit {
     const condApproved = s.reduce((a, e) => a + e.conditionallyApproved, 0);
     const resub   = s.reduce((a, e) => a + e.resubmissionRequired, 0);
     return [
-      { label: 'Total Reports',   value: total,   color: 'text-base-content', sub: `${s.length} engineers` },
-      { label: 'Pending Review',  value: pending,  color: 'text-info',         sub: null },
-      { label: 'Resubmission',    value: resub,    color: 'text-warning',      sub: null },
-      { label: 'Approved',        value: approved, color: 'text-success',      sub: `Including ${condApproved} Conditionally Approved` },
+      { label: 'Total Reports',   value: total,   color: 'text-base-content', sub: `${s.length} engineers`, status: '' },
+      { label: 'Pending Review',  value: pending,  color: 'text-info',         sub: null, status: 'PENDING_REVIEW' },
+      { label: 'Resubmission',    value: resub,    color: 'text-warning',      sub: null, status: 'RESUBMISSION_REQUIRED' },
+      { label: 'Approved',        value: approved, color: 'text-success',      sub: `Including ${condApproved} Conditionally Approved`, status: 'APPROVED,CONDITIONALLY_APPROVED' },
     ];
   });
 
@@ -76,6 +76,15 @@ export class ManagerDashboardComponent implements OnInit {
         ...this.filterParams(),
         ...(status && {status}),
       }
+    });
+  }
+
+  // Summary card drill-down: every team engineer (the cards sum them) + the current vendor/project filters
+  openCardSearch(status: string): void {
+    const ids = this.stats().map(e => e.engineerId);
+    if (!ids.length) return; // no team: an empty engineer filter would mean "all engineers"
+    this.router.navigate(['/search'], {
+      queryParams: {engineerId: ids.join(','), ...this.filterParams(), ...(status && {status})}
     });
   }
 

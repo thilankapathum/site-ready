@@ -584,7 +584,7 @@ public class DocumentService {
     }
 
     public Page<Report> search(String siteId, String project, String rat,
-                               List<ReportStatus> status, UUID engineerId,
+                               List<ReportStatus> status, List<UUID> engineerId,
                                UUID vendorId, UUID vendorCompanyId, Boolean pacIssued, Pageable pageable) {
         return reportRepository.findAll(
                 ReportSpecification.filter(siteId, project, rat, status, engineerId, vendorId, vendorCompanyId, pacIssued),
@@ -606,7 +606,7 @@ public class DocumentService {
     }
 
     public List<Report> searchAll(String siteId, String project, String rat,
-                                  List<ReportStatus> status, UUID engineerId,
+                                  List<ReportStatus> status, List<UUID> engineerId,
                                   UUID vendorId, UUID vendorCompanyId, Boolean pacIssued) {
         return reportRepository.findAll(
                 ReportSpecification.filter(siteId, project, rat, status, engineerId, vendorId, vendorCompanyId, pacIssued),

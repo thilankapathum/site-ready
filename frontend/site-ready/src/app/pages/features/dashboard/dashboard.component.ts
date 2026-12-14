@@ -28,6 +28,7 @@ export class DashboardComponent implements OnInit {
   isVendor = computed(() => this.role() === 'VENDOR');
   isEngineer = computed(() => this.role() === 'ENGINEER');
   isAdmin = computed(() => this.role() === 'ADMIN');
+  cardsClickable = computed(() => this.isEngineer() || this.isVendor());
 
   reports = signal<ReportResponse[]>([]);
   loading = signal(true);
@@ -153,11 +154,12 @@ export class DashboardComponent implements OnInit {
     return new Date(d).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'});
   }
 
-  // Engineer stat card drill-down: Search scoped to my assigned reports, optionally by status
+  // Stat card drill-down: Search scoped like the card counts (engineer: assigned to me, vendor: uploaded by me)
   openSearch(status: string): void {
     const id = this.user()?.userId;
-    if (!this.isEngineer() || !id) return;
-    this.router.navigate(['/search'], {queryParams: {engineerId: id, ...(status && {status})}});
+    if (!this.cardsClickable() || !id) return;
+    const scope = this.isEngineer() ? {engineerId: id} : {vendorId: id};
+    this.router.navigate(['/search'], {queryParams: {...scope, ...(status && {status})}});
   }
 
   openReport(r: ReportResponse): void {

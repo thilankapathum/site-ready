@@ -14,7 +14,8 @@
   <!-- Summary stat cards -->
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
     @for (stat of summaryStats(); track stat.label) {
-      <div class="card bg-white border border-base-300 ">
+      <div class="card bg-white border border-base-300 cursor-pointer hover:border-primary" role="button" tabindex="0"
+           (click)="openCardSearch(stat.status)" (keydown.enter)="openCardSearch(stat.status)">
         <div class="card-body p-4">
           <p class="text-xs text-base-content/60 font-medium uppercase tracking-wide">
             {{ stat.label }}
@@ -149,7 +150,7 @@
                   @if (e.totalApproved > 0) {
                     <div class="flex flex-col items-center">
                       <span class="badge badge-success badge-sm hover:brightness-90" title="View approved reports"
-                            (click)="openSearch(e, 'APPROVED', $event)">{{ e.totalApproved }}</span>
+                            (click)="openSearch(e, 'APPROVED,CONDITIONALLY_APPROVED', $event)">{{ e.totalApproved }}</span>
                       @if (e.conditionallyApproved > 0) {
                         <span class="text-xs text-base-content/50 mt-0.5 hover:underline"
                               title="View conditionally approved reports"

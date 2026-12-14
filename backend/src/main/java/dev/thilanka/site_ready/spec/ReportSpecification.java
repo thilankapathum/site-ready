@@ -13,7 +13,7 @@ public class ReportSpecification {
 
     public static Specification<Report> filter(
             String siteId, String project, String rat,
-            List<ReportStatus> statuses, UUID engineerId,
+            List<ReportStatus> statuses, List<UUID> engineerIds,
             UUID vendorId, UUID vendorCompanyId, Boolean pacIssued
     ) {
         return (root, query, cb) -> {
@@ -30,8 +30,8 @@ public class ReportSpecification {
             // Any-of match, e.g. "Approved (all)" = APPROVED + CONDITIONALLY_APPROVED
             if (statuses != null && !statuses.isEmpty())
                 predicates.add(root.get("currentStatus").in(statuses));
-            if (engineerId != null)
-                predicates.add(cb.equal(root.get("assignedEngineer").get("id"), engineerId));
+            if (engineerIds != null && !engineerIds.isEmpty())
+                predicates.add(root.get("assignedEngineer").get("id").in(engineerIds));
             if (vendorId != null)
                 predicates.add(cb.equal(root.get("createdByVendor").get("id"), vendorId));
             if (vendorCompanyId != null)

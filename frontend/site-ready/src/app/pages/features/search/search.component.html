@@ -100,28 +100,30 @@
         </div>
         <div class="form-control">
           <label class="label py-1"><span class="label-text text-xs font-medium">Engineer</span></label>
-          <!-- Searchable engineer picker (DaisyUI focus dropdown), same pattern as Project -->
+          <!-- Searchable multi-select engineer picker (DaisyUI focus dropdown); stays open while ticking -->
           <div class="dropdown w-full">
             <div tabindex="0" role="button" aria-label="Filter by engineer"
                  class="select select-bordered select-xs w-full items-center">
-              <span class="truncate" [class.opacity-60]="!filters.engineerId">
-                {{ engineerName(filters.engineerId) || 'All engineers' }}
-              </span>
+              <span class="truncate" [class.opacity-60]="!filters.engineerId">{{ engineerSummary() }}</span>
             </div>
             <div tabindex="0" class="dropdown-content z-20 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow">
               <input type="search" class="input input-bordered input-xs w-full mb-1" placeholder="Search engineers…"
                      [ngModel]="engineerQuery()" (ngModelChange)="engineerQuery.set($event)"/>
               <ul class="menu menu-xs p-0 max-h-60 overflow-y-auto flex-nowrap w-full">
-                @if (!engineerQuery()) {
-                  <li><a [class.active]="!filters.engineerId" (click)="selectEngineer('')">All engineers</a></li>
-                }
                 @for (e of filteredEngineers(); track e.userId) {
-                  <li><a [class.active]="e.userId === filters.engineerId" (click)="selectEngineer(e.userId)">{{ e.fullName }}</a></li>
+                  <li>
+                    <label class="flex items-center gap-2">
+                      <input type="checkbox" class="checkbox checkbox-xs"
+                             [checked]="selectedEngineers().includes(e.userId)" (change)="toggleEngineer(e.userId)"/>
+                      {{ e.fullName }}
+                    </label>
+                  </li>
                 } @empty {
-                  @if (engineerQuery()) {
-                    <li class="disabled"><span>No matching engineers</span></li>
-                  }
+                  <li class="disabled"><span>No matching engineers</span></li>
                 }
+              </ul>
+              <ul class="menu menu-xs p-0 w-full">
+                <li><a [class.disabled]="!filters.engineerId" (click)="filters.engineerId = ''">Clear</a></li>
               </ul>
             </div>
           </div>
@@ -166,6 +168,16 @@
           </div>
         </div>
       </div>
+      <!-- Uploader filter has no picker (only the vendor dashboard sets it), so show it as a removable chip -->
+      @if (filters.vendorId) {
+        <div class="mt-2">
+          <span class="badge badge-sm badge-outline gap-1">
+            {{ isCurrentUser(filters.vendorId) ? 'Uploaded by me' : 'Uploaded by ' + uploaderName() }}
+            <button type="button" aria-label="Remove uploader filter" class="leading-none"
+                    (click)="filters.vendorId = ''; search()">✕</button>
+          </span>
+        </div>
+      }
     </div>
   </div>
 

@@ -79,8 +79,8 @@ export class SearchComponent implements OnInit {
     return `${start}–${end}`;
   });
 
-  filters: { siteId: string; project: string; rat: string; status: string; engineerId: string; vendorCompanyId: string; pacIssued: string } = {
-    siteId: '', project: '', status: '', rat: '', engineerId: '', vendorCompanyId: '', pacIssued: ''
+  filters: { siteId: string; project: string; rat: string; status: string; engineerId: string; vendorCompanyId: string; pacIssued: string; vendorId: string } = {
+    siteId: '', project: '', status: '', rat: '', engineerId: '', vendorCompanyId: '', pacIssued: '', vendorId: ''
   };
 
   constructor(private reportService: ReportService, private router: Router, private route: ActivatedRoute,
@@ -102,6 +102,7 @@ export class SearchComponent implements OnInit {
         engineerId: q.get('engineerId') ?? '',
         vendorCompanyId: q.get('vendorCompanyId') ?? '',
         pacIssued: q.get('pacIssued') ?? '',
+        vendorId: q.get('vendorId') ?? '', // uploader; set by the vendor dashboard cards
       };
       this.page.set(Number(q.get('page')) || 0);
       this.pageSize = Number(q.get('size')) || 10;
@@ -121,14 +122,20 @@ export class SearchComponent implements OnInit {
     });
   }
 
-  engineerName(id: string): string {
-    return this.engineers().find(e => e.userId === id)?.fullName ?? '';
+  // filters.engineerId is a comma-joined list of user ids (URL ?engineerId=a,b); backend matches any of them
+  selectedEngineers(): string[] {
+    return this.filters.engineerId ? this.filters.engineerId.split(',') : [];
   }
 
-  selectEngineer(id: string): void {
-    this.filters.engineerId = id;
-    this.engineerQuery.set('');
-    (document.activeElement as HTMLElement | null)?.blur(); // closes the DaisyUI focus dropdown
+  toggleEngineer(id: string): void {
+    const sel = this.selectedEngineers();
+    this.filters.engineerId = (sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]).join(',');
+  }
+
+  engineerSummary(): string {
+    const sel = this.selectedEngineers();
+    if (sel.length > 2) return `${sel.length} engineers`;
+    return sel.map(id => this.engineers().find(e => e.userId === id)?.fullName ?? '…').join(', ') || 'All engineers';
   }
 
   // filters.status is a comma-joined list (URL ?status=A,B); the backend matches any of them
@@ -147,6 +154,11 @@ export class SearchComponent implements OnInit {
 
   statusSummary(): string {
     return this.selectedStatuses().map(s => this.label(s)).join(', ') || 'All statuses';
+  }
+
+  // No vendor-user list on this page, so read the uploader's name off a matching result row
+  uploaderName(): string {
+    return this.reports().find(r => r.vendorId === this.filters.vendorId)?.vendorName ?? 'selected user';
   }
 
   selectProject(project: string): void {
@@ -186,6 +198,7 @@ export class SearchComponent implements OnInit {
       engineerId: this.filters.engineerId || undefined,
       vendorCompanyId: this.filters.vendorCompanyId || undefined,
       pacIssued: this.filters.pacIssued || undefined,
+      vendorId: this.filters.vendorId || undefined,
       page: this.page(),
       size: this.pageSize
     }).subscribe({
@@ -200,7 +213,7 @@ export class SearchComponent implements OnInit {
   }
 
   reset(): void {
-    this.filters = {siteId: '', project: '', rat: '', status: '', engineerId: '', vendorCompanyId: '', pacIssued: ''};
+    this.filters = {siteId: '', project: '', rat: '', status: '', engineerId: '', vendorCompanyId: '', pacIssued: '', vendorId: ''};
     this.search();
   }
 
@@ -263,6 +276,7 @@ export class SearchComponent implements OnInit {
       ...(this.filters.engineerId && {engineerId: this.filters.engineerId}),
       ...(this.filters.vendorCompanyId && {vendorCompanyId: this.filters.vendorCompanyId}),
       ...(this.filters.pacIssued && {pacIssued: this.filters.pacIssued}),
+      ...(this.filters.vendorId && {vendorId: this.filters.vendorId}),
     };
   }
 
