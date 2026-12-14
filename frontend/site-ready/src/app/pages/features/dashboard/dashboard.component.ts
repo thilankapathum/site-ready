@@ -45,18 +45,20 @@ export class DashboardComponent implements OnInit {
   totalCount = signal(0);
 
   stats = computed(() => [
-    {label: 'Total Reports', value: this.totalCount(), color: 'text-base-content'},
+    {label: 'Total Reports', value: this.totalCount(), color: 'text-base-content', status: ''},
     {
       label: 'Pending Review',
       value: this.pendingCount(),
       color: 'text-info',
+      status: 'PENDING_REVIEW',
       sub: `Average Review time: ${this.engineerStats()?.avgReviewHours?.toFixed(1)} h`
     },
-    {label: 'Pending Resubmission', value: this.actionCount(), color: 'text-warning'},
+    {label: 'Pending Resubmission', value: this.actionCount(), color: 'text-warning', status: 'RESUBMISSION_REQUIRED'},
     {
       label: 'Approved',
       value: this.approvedCount(),
       color: 'text-success',
+      status: 'APPROVED,CONDITIONALLY_APPROVED', // matches Search's "Approved (all)" option
       sub: `Includes ${this.conditionallyApprovedCount()} Approved Conditionally`
     }
   ]);
@@ -149,6 +151,13 @@ export class DashboardComponent implements OnInit {
 
   formatDate(d: string): string {
     return new Date(d).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'});
+  }
+
+  // Engineer stat card drill-down: Search scoped to my assigned reports, optionally by status
+  openSearch(status: string): void {
+    const id = this.user()?.userId;
+    if (!this.isEngineer() || !id) return;
+    this.router.navigate(['/search'], {queryParams: {engineerId: id, ...(status && {status})}});
   }
 
   openReport(r: ReportResponse): void {
