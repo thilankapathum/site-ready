@@ -68,6 +68,12 @@ export class ReportService {
     return this.http.get<PageResponse<ReportResponse>>(`${this.BASE}/search`, { params });
   }
 
+  // Distinct project names for the search picker (server locks vendors to their own company)
+  getProjects(vendorCompanyId = ''): Observable<string[]> {
+    const params = vendorCompanyId ? new HttpParams().set('vendorCompanyId', vendorCompanyId) : undefined;
+    return this.http.get<string[]>(`${this.BASE}/projects`, { params });
+  }
+
   searchQueue(filters: {
     status?: ReportStatus | '';
     page?: number;
@@ -115,6 +121,10 @@ export class ReportService {
     let params = new HttpParams();
     if (engineerId) params = params.set('engineerId', engineerId);
     return this.http.patch<ReportResponse>(`${this.BASE}/${reportId}/assign-engineer`, null, {params});
+  }
+
+  withdrawReport(reportId: string, reason: string): Observable<void> {
+    return this.http.post<void>(`${this.BASE}/${reportId}/withdraw`, {reason});
   }
 
   setPac(reportId: string, issued: boolean, note: string): Observable<ReportResponse> {

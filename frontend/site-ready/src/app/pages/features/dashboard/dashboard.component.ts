@@ -28,6 +28,7 @@ export class DashboardComponent implements OnInit {
   isVendor = computed(() => this.role() === 'VENDOR');
   isEngineer = computed(() => this.role() === 'ENGINEER');
   isAdmin = computed(() => this.role() === 'ADMIN');
+  cardsClickable = computed(() => this.isEngineer() || this.isVendor());
 
   reports = signal<ReportResponse[]>([]);
   loading = signal(true);
@@ -45,18 +46,20 @@ export class DashboardComponent implements OnInit {
   totalCount = signal(0);
 
   stats = computed(() => [
-    {label: 'Total Reports', value: this.totalCount(), color: 'text-base-content'},
+    {label: 'Total Reports', value: this.totalCount(), color: 'text-base-content', status: ''},
     {
       label: 'Pending Review',
       value: this.pendingCount(),
       color: 'text-info',
+      status: 'PENDING_REVIEW',
       sub: `Average Review time: ${this.engineerStats()?.avgReviewHours?.toFixed(1)} h`
     },
-    {label: 'Pending Resubmission', value: this.actionCount(), color: 'text-warning'},
+    {label: 'Pending Resubmission', value: this.actionCount(), color: 'text-warning', status: 'RESUBMISSION_REQUIRED'},
     {
       label: 'Approved',
       value: this.approvedCount(),
       color: 'text-success',
+      status: 'APPROVED,CONDITIONALLY_APPROVED', // ticks both boxes in Search's status picker
       sub: `Includes ${this.conditionallyApprovedCount()} Approved Conditionally`
     }
   ]);
@@ -149,6 +152,14 @@ export class DashboardComponent implements OnInit {
 
   formatDate(d: string): string {
     return new Date(d).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'});
+  }
+
+  // Stat card drill-down: Search scoped like the card counts (engineer: assigned to me, vendor: uploaded by me)
+  openSearch(status: string): void {
+    const id = this.user()?.userId;
+    if (!this.cardsClickable() || !id) return;
+    const scope = this.isEngineer() ? {engineerId: id} : {vendorId: id};
+    this.router.navigate(['/search'], {queryParams: {...scope, ...(status && {status})}});
   }
 
   openReport(r: ReportResponse): void {

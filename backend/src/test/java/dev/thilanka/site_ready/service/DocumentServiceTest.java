@@ -144,7 +144,7 @@ class DocumentServiceTest {
                 .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 .build();
 
-        when(reportRepository.findById(reportId)).thenReturn(Optional.of(report));
+        when(reportRepository.findLockedById(reportId)).thenReturn(Optional.of(report));
         when(versionRepository.findByReportIdAndVersionNumber(reportId, 1)).thenReturn(Optional.of(version));
         when(userRepository.findById(uploader.getId())).thenReturn(Optional.of(uploader));
         when(storageService.download(any())).thenReturn(new byte[]{1});
@@ -170,7 +170,7 @@ class DocumentServiceTest {
         ReportVersion version = ReportVersion.builder().id(UUID.randomUUID()).report(report)
                 .versionNumber(1).uploadedBy(uploader).contentType("application/pdf").build();
 
-        when(reportRepository.findById(reportId)).thenReturn(Optional.of(report));
+        when(reportRepository.findLockedById(reportId)).thenReturn(Optional.of(report));
         when(versionRepository.findByReportIdAndVersionNumber(reportId, 1)).thenReturn(Optional.of(version));
         when(userRepository.findById(uploader.getId())).thenReturn(Optional.of(uploader));
 
@@ -189,7 +189,7 @@ class DocumentServiceTest {
                 .currentStatus(ReportStatus.PENDING_REVIEW).currentVersion(1).build();
         ReportVersion version = ReportVersion.builder().id(UUID.randomUUID()).report(report)
                 .versionNumber(1).uploadedBy(uploader).contentType("application/pdf").build();
-        when(reportRepository.findById(reportId)).thenReturn(Optional.of(report));
+        when(reportRepository.findLockedById(reportId)).thenReturn(Optional.of(report));
         when(versionRepository.findByReportIdAndVersionNumber(reportId, 1)).thenReturn(Optional.of(version));
         return report;
     }
@@ -322,5 +322,43 @@ class DocumentServiceTest {
         report.setCurrentStatus(ReportStatus.RESUBMISSION_REQUIRED);
         when(reportRepository.updatePacIssued(report.getId(), false, null, null)).thenReturn(1);
         assertDoesNotThrow(() -> documentService.setPacIssued(report.getId(), false, "wrong site", admin, "ip"));
+    }
+
+    @Test
+    void withdrawReport_onlyUploaderOrVendorManager_onlyUnreviewedV1() {
+        DocumentService svc = new DocumentService(
+                reportRepository, versionRepository, userRepository, storageService,
+                pdfStampService, auditWorksheetService, auditService,
+                new ReportAccessService(reportRepository, versionRepository), pdfDiffService,
+                managerEngineerAssignmentRepository);
+        Report report = Report.builder().id(UUID.randomUUID()).namingKey("S1_P_4G").currentVersion(1)
+                .currentStatus(ReportStatus.PENDING_REVIEW).createdByVendor(uploader)
+                .vendorCompany(uploader.getCompany()).build();
+        ReportVersion v1 = ReportVersion.builder().id(UUID.randomUUID()).report(report).versionNumber(1).build();
+        when(reportRepository.findById(report.getId())).thenReturn(Optional.of(report));
+        when(versionRepository.findByReportIdAndVersionNumber(report.getId(), 1)).thenReturn(Optional.of(v1));
+        User colleague = User.builder().id(UUID.randomUUID()).company(uploader.getCompany())
+                .role(UserRole.VENDOR).build();
+        User vendorManager = User.builder().id(UUID.randomUUID()).company(uploader.getCompany())
+                .role(UserRole.VENDOR_MANAGER).build();
+
+        // Same-company vendor who didn't upload it -> denied
+        assertThrows(AccessDeniedException.class,
+                () -> svc.withdrawReport(report.getId(), "mistake", colleague, "ip"));
+        // Reason required
+        assertThrows(IllegalArgumentException.class,
+                () -> svc.withdrawReport(report.getId(), "  ", uploader, "ip"));
+        verify(reportRepository, never()).withdrawIfStatus(any(), any(), any(), any());
+
+        // Uploader withdraws -> audited with the reason
+        when(reportRepository.withdrawIfStatus(eq(report.getId()), any(), any(), eq(ReportStatus.PENDING_REVIEW))).thenReturn(1, 0);
+        svc.withdrawReport(report.getId(), " wrong site ", uploader, "ip");
+        verify(auditService).log(eq(v1), eq(uploader),
+                eq(dev.thilanka.site_ready.entity.enums.AuditAction.REPORT_WITHDRAWN), eq("ip"),
+                eq("reason"), eq("wrong site"), eq("namingKey"), eq("S1_P_4G"));
+
+        // Already reviewed / past V1: conditional update changes nothing -> 409 (vendor manager passes access)
+        assertThrows(IllegalStateException.class,
+                () -> svc.withdrawReport(report.getId(), "mistake", vendorManager, "ip"));
     }
 }

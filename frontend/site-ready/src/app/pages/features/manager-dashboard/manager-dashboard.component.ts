@@ -1,8 +1,7 @@
 import {Component, computed, OnInit, signal} from '@angular/core';
 import {CompanyResponse, EngineerStatsResponse} from '../../../models/api.models';
 import {ManagerService} from '../../../services/manager.service';
-import {RouterLink} from '@angular/router';
-import {NgClass} from '@angular/common';
+import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {AuthService} from '../../../services/auth/auth.service';
 import {CompanyService} from '../../../services/company.service';
 import {FormsModule} from '@angular/forms';
@@ -41,10 +40,10 @@ export class ManagerDashboardComponent implements OnInit {
     const condApproved = s.reduce((a, e) => a + e.conditionallyApproved, 0);
     const resub   = s.reduce((a, e) => a + e.resubmissionRequired, 0);
     return [
-      { label: 'Total Reports',   value: total,   color: 'text-base-content', sub: `${s.length} engineers` },
-      { label: 'Pending Review',  value: pending,  color: 'text-info',         sub: null },
-      { label: 'Resubmission',    value: resub,    color: 'text-warning',      sub: null },
-      { label: 'Approved',        value: approved, color: 'text-success',      sub: `Including ${condApproved} Conditionally Approved` },
+      { label: 'Total Reports',   value: total,   color: 'text-base-content', sub: `${s.length} engineers`, status: '' },
+      { label: 'Pending Review',  value: pending,  color: 'text-info',         sub: null, status: 'PENDING_REVIEW' },
+      { label: 'Resubmission',    value: resub,    color: 'text-warning',      sub: null, status: 'RESUBMISSION_REQUIRED' },
+      { label: 'Approved',        value: approved, color: 'text-success',      sub: `Including ${condApproved} Conditionally Approved`, status: 'APPROVED,CONDITIONALLY_APPROVED' },
     ];
   });
 
@@ -53,9 +52,51 @@ export class ManagerDashboardComponent implements OnInit {
   teamApproved = computed(() => this.stats().reduce((a, e) => a + e.totalApproved, 0));
 
   constructor(private managerService: ManagerService, private auth: AuthService,
-              private companyService: CompanyService) {}
+              private companyService: CompanyService, private router: Router,
+              private route: ActivatedRoute) {}
+
+  // Same param names as Search; kept in the URL so the filters survive Back navigation
+  private filterParams() {
+    return {
+      ...(this.vendorFilter && {vendorCompanyId: this.vendorFilter}),
+      ...(this.projectFilter() && {project: this.projectFilter()}),
+    };
+  }
+
+  private syncUrl(): void {
+    this.router.navigate([], {relativeTo: this.route, queryParams: this.filterParams(), replaceUrl: true});
+  }
+
+  // Drill down to Search, carrying the table's current vendor/project filters
+  openSearch(e: EngineerStatsResponse, status = '', ev?: Event): void {
+    ev?.stopPropagation();
+    this.router.navigate(['/search'], {
+      queryParams: {
+        engineerId: e.engineerId,
+        ...this.filterParams(),
+        ...(status && {status}),
+      }
+    });
+  }
+
+  // Summary card drill-down: every team engineer (the cards sum them) + the current vendor/project filters
+  openCardSearch(status: string): void {
+    const ids = this.stats().map(e => e.engineerId);
+    if (!ids.length) return; // no team: an empty engineer filter would mean "all engineers"
+    this.router.navigate(['/search'], {
+      queryParams: {engineerId: ids.join(','), ...this.filterParams(), ...(status && {status})}
+    });
+  }
+
+  openReport(id: string, ev: Event): void {
+    ev.stopPropagation();
+    this.router.navigate(['/reports', id]);
+  }
 
   ngOnInit(): void {
+    const q = this.route.snapshot.queryParamMap;
+    this.vendorFilter = q.get('vendorCompanyId') ?? '';
+    this.projectFilter.set(q.get('project') ?? '');
     this.companyService.listVendors().subscribe(v => this.vendors.set(v));
     this.loadProjects();
     this.loadStats();
@@ -63,6 +104,7 @@ export class ManagerDashboardComponent implements OnInit {
 
   onVendorChange(): void {
     this.projectFilter.set('');
+    this.syncUrl();
     this.loadProjects();
     this.loadStats();
   }
@@ -71,6 +113,7 @@ export class ManagerDashboardComponent implements OnInit {
     this.projectFilter.set(project);
     this.projectQuery.set('');
     (document.activeElement as HTMLElement | null)?.blur(); // closes the DaisyUI focus dropdown
+    this.syncUrl();
     this.loadStats();
   }
 

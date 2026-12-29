@@ -13,7 +13,7 @@ public class ReportSpecification {
 
     public static Specification<Report> filter(
             String siteId, String project, String rat,
-            ReportStatus status, UUID engineerId,
+            List<ReportStatus> statuses, List<UUID> engineerIds,
             UUID vendorId, UUID vendorCompanyId, Boolean pacIssued
     ) {
         return (root, query, cb) -> {
@@ -24,13 +24,14 @@ public class ReportSpecification {
             if (siteId != null && !siteId.isBlank())
                 predicates.add(cb.like(cb.lower(root.get("siteId")), "%" + siteId.toLowerCase() + "%"));
             if (project != null && !project.isBlank())
-                predicates.add(cb.like(cb.lower(root.get("project")), "%" + project.toLowerCase() + "%"));
+                predicates.add(cb.equal(cb.lower(root.get("project")), project.toLowerCase().trim()));
             if (rat != null && !rat.isBlank())
                 predicates.add(cb.like(cb.lower(root.get("rat")), "%" + rat.toLowerCase() + "%"));
-            if (status != null)
-                predicates.add(cb.equal(root.get("currentStatus"), status));
-            if (engineerId != null)
-                predicates.add(cb.equal(root.get("assignedEngineer").get("id"), engineerId));
+            // Any-of match, e.g. "Approved (all)" = APPROVED + CONDITIONALLY_APPROVED
+            if (statuses != null && !statuses.isEmpty())
+                predicates.add(root.get("currentStatus").in(statuses));
+            if (engineerIds != null && !engineerIds.isEmpty())
+                predicates.add(root.get("assignedEngineer").get("id").in(engineerIds));
             if (vendorId != null)
                 predicates.add(cb.equal(root.get("createdByVendor").get("id"), vendorId));
             if (vendorCompanyId != null)
@@ -52,7 +53,7 @@ public class ReportSpecification {
             if (siteId != null && !siteId.isBlank())
                 predicates.add(cb.like(cb.lower(root.get("siteId")), "%" + siteId.toLowerCase() + "%"));
             if (project != null && !project.isBlank())
-                predicates.add(cb.like(cb.lower(root.get("project")), "%" + project.toLowerCase() + "%"));
+                predicates.add(cb.equal(cb.lower(root.get("project")), project.toLowerCase().trim()));
             if (rat != null && !rat.isBlank())
                 predicates.add(cb.like(cb.lower(root.get("rat")), "%" + rat.toLowerCase() + "%"));
             if (status != null)

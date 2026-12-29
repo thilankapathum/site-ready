@@ -18,5 +18,6 @@
     <include file="classpath:db/changelog/changes/011-file-exchange.xml"/>
     <include file="classpath:db/changelog/changes/012-file-exchange-max-size.xml"/>
     <include file="classpath:db/changelog/changes/013-pac-issued.xml"/>
+    <include file="classpath:db/changelog/changes/014-report-withdrawn.xml"/>
 
 </databaseChangeLog>

@@ -117,8 +117,8 @@ public class DocumentController {
             @RequestParam(required = false) String siteId,
             @RequestParam(required = false) String project,
             @RequestParam(required = false) String rat,
-            @RequestParam(required = false) ReportStatus status,
-            @RequestParam(required = false) UUID engineerId,
+            @RequestParam(required = false) List<ReportStatus> status,
+            @RequestParam(required = false) List<UUID> engineerId,
             @RequestParam(required = false) UUID vendorId,
             @RequestParam(required = false) UUID vendorCompanyId,
             @RequestParam(required = false) Boolean pacIssued,
@@ -140,13 +140,26 @@ public class DocumentController {
     }
 
 
+    // Distinct project names for the search page's project picker
+    @GetMapping("/projects")
+    public ResponseEntity<List<String>> projects(
+            @RequestParam(required = false) UUID vendorCompanyId,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        // Vendors only ever see their own company's projects — same rule as search
+        if (currentUser.getRole().isVendorSide()) {
+            vendorCompanyId = currentUser.getCompany().getId();
+        }
+        return ResponseEntity.ok(documentService.listProjects(vendorCompanyId));
+    }
+
     @GetMapping("/export/excel")
     public ResponseEntity<byte[]> exportExcel(
             @RequestParam(required = false) String siteId,
             @RequestParam(required = false) String project,
             @RequestParam(required = false) String rat,
-            @RequestParam(required = false) ReportStatus status,
-            @RequestParam(required = false) UUID engineerId,
+            @RequestParam(required = false) List<ReportStatus> status,
+            @RequestParam(required = false) List<UUID> engineerId,
             @RequestParam(required = false) UUID vendorId,
             @RequestParam(required = false) UUID vendorCompanyId,
             @RequestParam(required = false) Boolean pacIssued,
@@ -171,8 +184,8 @@ public class DocumentController {
             @RequestParam(required = false) String siteId,
             @RequestParam(required = false) String project,
             @RequestParam(required = false) String rat,
-            @RequestParam(required = false) ReportStatus status,
-            @RequestParam(required = false) UUID engineerId,
+            @RequestParam(required = false) List<ReportStatus> status,
+            @RequestParam(required = false) List<UUID> engineerId,
             @RequestParam(required = false) UUID vendorId,
             @RequestParam(required = false) UUID vendorCompanyId,
             @RequestParam(required = false) Boolean pacIssued,
@@ -215,6 +228,21 @@ public class DocumentController {
                 .findByReportIdOrderByVersionNumberDesc(reportId)
                 .stream().findFirst().orElse(null);
         return ResponseEntity.ok(ReportResponse.from(report, latest, canSeePac(user)));
+    }
+
+    public record WithdrawRequest(String reason) {}
+
+    // Vendor withdraws its own unreviewed V1 (see DocumentService.withdrawReport)
+    @PostMapping("/{reportId}/withdraw")
+    @PreAuthorize("hasAnyRole('VENDOR', 'VENDOR_MANAGER')")
+    public ResponseEntity<Void> withdraw(
+            @PathVariable UUID reportId,
+            @RequestBody WithdrawRequest body,
+            @AuthenticationPrincipal User user,
+            HttpServletRequest request
+    ) {
+        documentService.withdrawReport(reportId, body.reason(), user, getIp(request));
+        return ResponseEntity.noContent().build();
     }
 
     public record PacRequest(boolean issued, String note) {}

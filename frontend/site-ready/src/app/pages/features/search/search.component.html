@@ -35,7 +35,31 @@
         </div>
         <div class="form-control">
           <label class="label py-1"><span class="label-text text-xs font-medium">Project</span></label>
-          <input type="text" class="input input-bordered input-xs" placeholder="e.g. BBE-2021" [(ngModel)]="filters.project" (keydown.enter)="search()"/>
+          <!-- Searchable project picker (DaisyUI focus dropdown), same as Team Overview -->
+          <div class="dropdown w-full">
+            <div tabindex="0" role="button" aria-label="Filter by project"
+                 class="select select-bordered select-xs w-full items-center">
+              <span class="truncate" [class.opacity-60]="!filters.project">
+                {{ filters.project || 'All projects' }}
+              </span>
+            </div>
+            <div tabindex="0" class="dropdown-content z-20 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow">
+              <input type="search" class="input input-bordered input-xs w-full mb-1" placeholder="Search projects…"
+                     [ngModel]="projectQuery()" (ngModelChange)="projectQuery.set($event)"/>
+              <ul class="menu menu-xs p-0 max-h-60 overflow-y-auto flex-nowrap w-full">
+                @if (!projectQuery()) {
+                  <li><a [class.active]="!filters.project" (click)="selectProject('')">All projects</a></li>
+                }
+                @for (p of filteredProjects(); track p) {
+                  <li><a [class.active]="p === filters.project" (click)="selectProject(p)">{{ p }}</a></li>
+                } @empty {
+                  @if (projectQuery()) {
+                    <li class="disabled"><span>No matching projects</span></li>
+                  }
+                }
+              </ul>
+            </div>
+          </div>
         </div>
         <div class="form-control">
           <label class="label py-1"><span class="label-text text-xs font-medium">RAT</span></label>
@@ -52,28 +76,63 @@
         </div>
         <div class="form-control">
           <label class="label py-1"><span class="label-text text-xs font-medium">Status</span></label>
-          <select class="select select-bordered select-xs" [(ngModel)]="filters.status">
-            <option value="">All statuses</option>
-            <option value="PENDING_REVIEW">Pending Review</option>
-            <option value="APPROVED">Approved</option>
-            <option value="CONDITIONALLY_APPROVED">Conditionally Approved</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="RESUBMISSION_REQUIRED">Resubmission Required</option>
-          </select>
+          <!-- Multi-select status picker (DaisyUI focus dropdown); stays open while ticking boxes -->
+          <div class="dropdown w-full">
+            <div tabindex="0" role="button" aria-label="Filter by status"
+                 class="select select-bordered select-xs w-full items-center">
+              <span class="truncate" [class.opacity-60]="!filters.status">{{ statusSummary() }}</span>
+            </div>
+            <div tabindex="0" class="dropdown-content z-20 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow">
+              <ul class="menu menu-xs p-0 w-full">
+                @for (s of statusOptions; track s) {
+                  <li>
+                    <label class="flex items-center gap-2">
+                      <input type="checkbox" class="checkbox checkbox-xs"
+                             [checked]="selectedStatuses().includes(s)" (change)="toggleStatus(s)"/>
+                      {{ label(s) }}
+                    </label>
+                  </li>
+                }
+                <li><a [class.disabled]="!filters.status" (click)="filters.status = ''">Clear</a></li>
+              </ul>
+            </div>
+          </div>
         </div>
         <div class="form-control">
           <label class="label py-1"><span class="label-text text-xs font-medium">Engineer</span></label>
-          <select class="select select-bordered select-xs" [(ngModel)]="filters.engineerId">
-            <option value="">All engineers</option>
-            @for (e of engineers(); track e.userId) {
-              <option [value]="e.userId">{{ e.fullName }}</option>
-            }
-          </select>
+          <!-- Searchable multi-select engineer picker (DaisyUI focus dropdown); stays open while ticking -->
+          <div class="dropdown w-full">
+            <div tabindex="0" role="button" aria-label="Filter by engineer"
+                 class="select select-bordered select-xs w-full items-center">
+              <span class="truncate" [class.opacity-60]="!filters.engineerId">{{ engineerSummary() }}</span>
+            </div>
+            <div tabindex="0" class="dropdown-content z-20 mt-1 w-56 rounded-box border border-base-300 bg-base-100 p-2 shadow">
+              <input type="search" class="input input-bordered input-xs w-full mb-1" placeholder="Search engineers…"
+                     [ngModel]="engineerQuery()" (ngModelChange)="engineerQuery.set($event)"/>
+              <ul class="menu menu-xs p-0 max-h-60 overflow-y-auto flex-nowrap w-full">
+                @for (e of filteredEngineers(); track e.userId) {
+                  <li>
+                    <label class="flex items-center gap-2">
+                      <input type="checkbox" class="checkbox checkbox-xs"
+                             [checked]="selectedEngineers().includes(e.userId)" (change)="toggleEngineer(e.userId)"/>
+                      {{ e.fullName }}
+                    </label>
+                  </li>
+                } @empty {
+                  <li class="disabled"><span>No matching engineers</span></li>
+                }
+              </ul>
+              <ul class="menu menu-xs p-0 w-full">
+                <li><a [class.disabled]="!filters.engineerId" (click)="filters.engineerId = ''">Clear</a></li>
+              </ul>
+            </div>
+          </div>
         </div>
         @if (isOperator()) {
           <div class="form-control">
             <label class="label py-1"><span class="label-text text-xs font-medium">Vendor</span></label>
-            <select class="select select-bordered select-xs" [(ngModel)]="filters.vendorCompanyId">
+            <select class="select select-bordered select-xs" [(ngModel)]="filters.vendorCompanyId"
+                    (ngModelChange)="loadProjects(true)">
               <option value="">All vendors</option>
               @for (v of vendors(); track v.id) {
                 <option [value]="v.id">{{ v.name }}</option>
@@ -109,6 +168,16 @@
           </div>
         </div>
       </div>
+      <!-- Uploader filter has no picker (only the vendor dashboard sets it), so show it as a removable chip -->
+      @if (filters.vendorId) {
+        <div class="mt-2">
+          <span class="badge badge-sm badge-outline gap-1">
+            {{ isCurrentUser(filters.vendorId) ? 'Uploaded by me' : 'Uploaded by ' + uploaderName() }}
+            <button type="button" aria-label="Remove uploader filter" class="leading-none"
+                    (click)="filters.vendorId = ''; search()">✕</button>
+          </span>
+        </div>
+      }
     </div>
   </div>
 

@@ -2,7 +2,7 @@ import {Component, computed, OnInit, signal} from '@angular/core';
 import {EngineerPendingResponse, VendorStatsResponse} from '../../../models/api.models';
 import {forkJoin} from 'rxjs';
 import {VendorService} from '../../../services/vendor.service';
-import {RouterLink} from '@angular/router';
+import {Router, RouterLink} from '@angular/router';
 import {AuthService} from '../../../services/auth/auth.service';
 
 @Component({
@@ -26,10 +26,10 @@ export class VendorManagerDashboardComponent implements OnInit {
     const condApproved = s.reduce((a, e) => a + e.conditionallyApproved, 0);
     const resub    = s.reduce((a, e) => a + e.resubmissionRequired, 0);
     return [
-      { label: 'Total Reports',        value: total,    color: 'text-base-content', sub: `${s.length} team members` },
-      { label: 'Pending Review',       value: pending,  color: 'text-info',         sub: null },
-      { label: 'Pending Resubmission', value: resub,    color: 'text-warning',      sub: null },
-      { label: 'Approved',             value: approved, color: 'text-success',      sub: `Including ${condApproved} Conditionally Approved` },
+      { label: 'Total Reports',        value: total,    color: 'text-base-content', sub: `${s.length} team members`, status: '' },
+      { label: 'Pending Review',       value: pending,  color: 'text-info',         sub: null, status: 'PENDING_REVIEW' },
+      { label: 'Pending Resubmission', value: resub,    color: 'text-warning',      sub: null, status: 'RESUBMISSION_REQUIRED' },
+      { label: 'Approved',             value: approved, color: 'text-success',      sub: `Including ${condApproved} Conditionally Approved`, status: 'APPROVED,CONDITIONALLY_APPROVED' },
     ];
   });
 
@@ -42,7 +42,18 @@ export class VendorManagerDashboardComponent implements OnInit {
   maxPending    = computed(() => Math.max(1, ...this.reviewPending().map(e => e.pendingCount)));
   engineerCount = computed(() => this.reviewPending().filter(e => e.engineerId !== null).length);
 
-  constructor(private vendorService: VendorService, private auth: AuthService) {}
+  constructor(private vendorService: VendorService, private auth: AuthService, private router: Router) {}
+
+  // Summary card drill-down: Search already locks vendor-side users to their own company
+  openCardSearch(status: string): void {
+    this.router.navigate(['/search'], {queryParams: status ? {status} : {}});
+  }
+
+  // Table drill-down: one team member's uploads (Search's vendorId = uploader), optionally by status
+  openSearch(e: VendorStatsResponse, status = '', ev?: Event): void {
+    ev?.stopPropagation();
+    this.router.navigate(['/search'], {queryParams: {vendorId: e.vendorId, ...(status && {status})}});
+  }
 
   ngOnInit(): void {
     forkJoin({

@@ -6,7 +6,9 @@ import dev.thilanka.site_ready.entity.enums.ReportStatus;
 import dev.thilanka.site_ready.entity.enums.Responsibility;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -50,6 +52,30 @@ public interface ReportRepository extends JpaRepository<Report, UUID> , JpaSpeci
         """)
     int updatePacIssued(@Param("id") UUID id, @Param("issued") boolean issued,
                         @Param("at") OffsetDateTime at, @Param("by") User by);
+
+    // Vendor withdrawal: only an unreviewed V1 qualifies. 0 rows = already reviewed, past V1, or gone.
+    // Status is bound as a parameter: an inline enum literal renders as '...'::ReportStatus, which Postgres rejects.
+    @Modifying(clearAutomatically = true)
+    @Query("""
+        UPDATE Report r SET r.deleted = true, r.deletedAt = :at, r.deletedBy = :by
+        WHERE r.id = :id AND r.deleted = false AND r.currentVersion = 1 AND r.currentStatus = :pending
+        """)
+    int withdrawIfStatus(@Param("id") UUID id, @Param("at") OffsetDateTime at, @Param("by") User by,
+                         @Param("pending") ReportStatus pending);
+
+    // Review takes a row lock so a concurrent withdrawal can't be overwritten by the review's save
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Report r WHERE r.id = :id")
+    Optional<Report> findLockedById(@Param("id") UUID id);
+
+    // Project picker on the search page, optionally limited to one vendor company
+    @Query("""
+        SELECT DISTINCT r.project FROM Report r
+        WHERE r.deleted = false
+          AND (:vendorCompanyId IS NULL OR r.vendorCompany.id = :vendorCompanyId)
+        ORDER BY r.project
+        """)
+    List<String> findDistinctProjects(@Param("vendorCompanyId") UUID vendorCompanyId);
 
     // Search / export — flexible filters
     @Query("""
