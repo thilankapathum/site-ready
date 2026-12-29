@@ -306,7 +306,9 @@ public class DocumentService {
                 .orElseThrow(() -> new IllegalArgumentException("Engineer not found"));
 
 
-        Report report = reportRepository.findById(reportId)
+        // Row lock: a concurrent withdrawal must not be overwritten by this review's save
+        Report report = reportRepository.findLockedById(reportId)
+                .filter(r -> !r.isDeleted())
                 .orElseThrow(() -> new IllegalArgumentException("Report not found: " + reportId));
 
         // Managers review in place of the assigned engineer, only if that engineer reports to them
@@ -548,6 +550,35 @@ public class DocumentService {
     }
 
     private static final int PAC_NOTE_MAX = 500;
+    private static final int WITHDRAW_REASON_MAX = 500;
+
+    /**
+     * Vendor pulls back a mistaken upload: soft-deletes the report (freeing its naming key for a
+     * fresh V1), allowed only while it is an unreviewed V1. The conditional update makes this safe
+     * against a review landing at the same moment.
+     */
+    @Transactional
+    public void withdrawReport(UUID reportId, String reason, User user, String ip) {
+        Report report = reportRepository.findById(reportId)
+                .filter(r -> !r.isDeleted())
+                .orElseThrow(() -> new IllegalArgumentException("Report not found"));
+        reportAccessService.assertCanWithdraw(report, user);
+
+        String trimmed = reason == null ? "" : reason.trim();
+        if (trimmed.isEmpty()) {
+            throw new IllegalArgumentException("A reason is required to withdraw a report.");
+        }
+        if (trimmed.length() > WITHDRAW_REASON_MAX) {
+            throw new IllegalArgumentException("Reason must be at most " + WITHDRAW_REASON_MAX + " characters.");
+        }
+
+        if (reportRepository.withdrawIfStatus(reportId, OffsetDateTime.now(), user, ReportStatus.PENDING_REVIEW) == 0) {
+            throw new IllegalStateException("Only a V1 report that has not been reviewed yet can be withdrawn.");
+        }
+        versionRepository.findByReportIdAndVersionNumber(reportId, 1)
+                .ifPresent(v -> auditService.log(v, user, AuditAction.REPORT_WITHDRAWN, ip,
+                        "reason", trimmed, "namingKey", report.getNamingKey()));
+    }
 
     /**
      * Flips the admin-only "PAC Issued" flag. Issuing requires an approved/conditionally approved report;

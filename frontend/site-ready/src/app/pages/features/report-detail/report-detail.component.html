@@ -28,7 +28,40 @@
         Delete Report
       </button>
     }
+    @if (canWithdraw()) {
+      <button class="btn btn-warning btn-sm" (click)="withdrawError.set(''); showWithdraw.set(true)">
+        Withdraw Report
+      </button>
+    }
   </div>
+
+  @if (showWithdraw() && report()) {
+    <div class="modal modal-open" role="dialog" aria-labelledby="withdraw-title">
+      <div class="modal-box">
+        <h3 id="withdraw-title" class="font-bold text-lg">Withdraw {{ report()!.siteId }} / {{ report()!.project }}?</h3>
+        <p class="py-2 text-sm text-base-content/70">
+          The report will be removed from review. You can upload a corrected V1 for the same
+          Site ID, Project and RAT afterwards.
+        </p>
+        <label class="label" for="withdraw-reason"><span class="label-text">Reason</span></label>
+        <textarea id="withdraw-reason" class="textarea textarea-bordered w-full" rows="3" maxlength="500"
+                  required [(ngModel)]="withdrawReason" placeholder="e.g. Uploaded the wrong site's report"></textarea>
+        @if (withdrawError()) {
+          <div class="alert alert-error text-sm mt-3">{{ withdrawError() }}</div>
+        }
+        <div class="modal-action">
+          <button class="btn btn-ghost btn-sm" [disabled]="withdrawing()" (click)="showWithdraw.set(false)">Cancel</button>
+          <button class="btn btn-warning btn-sm" [disabled]="withdrawing() || !withdrawReason.trim()"
+                  (click)="withdrawReport()">
+            @if (withdrawing()) {
+              <span class="loading loading-spinner loading-xs"></span>
+            }
+            Withdraw
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 
   @if (loading()) {
     <div class="flex justify-center py-20">

@@ -213,6 +213,18 @@ export class ReportDetailComponent implements OnInit {
 
   deleting = signal(false);
 
+  // ── Withdraw: uploader or vendor manager, only an unreviewed V1 (enforced server-side too) ──
+  canWithdraw = computed(() => {
+    const r = this.report();
+    const u = this.user();
+    if (!r || !u || r.currentVersion !== 1 || r.currentStatus !== 'PENDING_REVIEW') return false;
+    return (this.isVendor() && r.vendorId === u.userId) || this.role() === 'VENDOR_MANAGER';
+  });
+  showWithdraw = signal(false);
+  withdrawing = signal(false);
+  withdrawError = signal('');
+  withdrawReason = '';
+
   // ── PAC (Preliminary Acceptance Certificate) ──
   // Visible to admins and managers only; only the admin can flip it (enforced server-side too)
   canSeePac = computed(() => this.auth.hasRole('ADMIN', 'MANAGER', 'VENDOR_MANAGER'));
@@ -350,6 +362,21 @@ export class ReportDetailComponent implements OnInit {
       error: err => {
         this.deleting.set(false);
         this.actionError.set(err.error?.detail ?? 'Failed to delete report.');
+      },
+    });
+  }
+
+  withdrawReport(): void {
+    const r = this.report();
+    const reason = this.withdrawReason.trim();
+    if (!r || !reason || this.withdrawing()) return;
+    this.withdrawing.set(true);
+    this.withdrawError.set('');
+    this.reportService.withdrawReport(r.id, reason).subscribe({
+      next: () => this.goBack(),
+      error: err => {
+        this.withdrawing.set(false);
+        this.withdrawError.set(err.error?.detail ?? 'Failed to withdraw report.');
       },
     });
   }

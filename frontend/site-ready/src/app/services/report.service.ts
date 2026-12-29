@@ -123,6 +123,10 @@ export class ReportService {
     return this.http.patch<ReportResponse>(`${this.BASE}/${reportId}/assign-engineer`, null, {params});
   }
 
+  withdrawReport(reportId: string, reason: string): Observable<void> {
+    return this.http.post<void>(`${this.BASE}/${reportId}/withdraw`, {reason});
+  }
+
   setPac(reportId: string, issued: boolean, note: string): Observable<ReportResponse> {
     return this.http.patch<ReportResponse>(`${this.BASE}/${reportId}/pac`, {issued, note});
   }

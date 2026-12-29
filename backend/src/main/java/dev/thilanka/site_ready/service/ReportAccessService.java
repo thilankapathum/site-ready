@@ -44,6 +44,18 @@ public class ReportAccessService {
         }
     }
 
+    /** Withdrawal: the uploading vendor, or a vendor manager of the owning company. */
+    public void assertCanWithdraw(Report report, User user) {
+        if (user.getRole() == UserRole.VENDOR_MANAGER) {
+            assertVendorOwnsReport(report, user);
+            return;
+        }
+        if (user.getRole() != UserRole.VENDOR
+                || !report.getCreatedByVendor().getId().equals(user.getId())) {
+            throw new AccessDeniedException("Only the uploader or a vendor manager can withdraw this report");
+        }
+    }
+
     private void assertVendorOwnsReport(Report report, User user) {
         UUID reportCompanyId = report.getVendorCompany() != null
                 ? report.getVendorCompany().getId()

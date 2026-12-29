@@ -13,5 +13,6 @@ public enum AuditAction {
     PASSWORD_CHANGED,
     REPORT_DELETED,
     PAC_ISSUED,
-    PAC_REVOKED
+    PAC_REVOKED,
+    REPORT_WITHDRAWN
 }

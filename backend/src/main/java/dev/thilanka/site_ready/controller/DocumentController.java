@@ -230,6 +230,21 @@ public class DocumentController {
         return ResponseEntity.ok(ReportResponse.from(report, latest, canSeePac(user)));
     }
 
+    public record WithdrawRequest(String reason) {}
+
+    // Vendor withdraws its own unreviewed V1 (see DocumentService.withdrawReport)
+    @PostMapping("/{reportId}/withdraw")
+    @PreAuthorize("hasAnyRole('VENDOR', 'VENDOR_MANAGER')")
+    public ResponseEntity<Void> withdraw(
+            @PathVariable UUID reportId,
+            @RequestBody WithdrawRequest body,
+            @AuthenticationPrincipal User user,
+            HttpServletRequest request
+    ) {
+        documentService.withdrawReport(reportId, body.reason(), user, getIp(request));
+        return ResponseEntity.noContent().build();
+    }
+
     public record PacRequest(boolean issued, String note) {}
 
     @PatchMapping("/{reportId}/pac")
